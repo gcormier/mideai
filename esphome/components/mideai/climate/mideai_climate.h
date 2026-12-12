@@ -39,6 +39,8 @@ class MideaiClimate : public climate::Climate, public Component, public Parented
   bool beeper_{false};
   bool autoconf_{true};
   sensor::Sensor *external_sensor_{nullptr};
+  // The state comes every second: published the first time, then only when something shown changed
+  bool published_{false};
 };
 
 }  // namespace esphome::mideai

@@ -427,6 +427,74 @@ TEST_F(MideaiClimateTest, UnlistedCustomFanModeAndPresetShowTheClosestStandardOn
   EXPECT_EQ(*this->climate_.preset, CLIMATE_PRESET_NONE);
 }
 
+// The state comes every second: the entity is published the first time, then only when something it shows
+// changed, as the sensors and switches are.
+TEST_F(MideaiClimateTest, PublishedOnlyWhenChanged) {
+  int published = 0;
+  this->climate_.add_on_state_callback([&](climate::Climate &) { published++; });
+  this->unit_sends_(STATE_HEAT_22);
+  EXPECT_EQ(published, 1);
+  this->unit_sends_(STATE_HEAT_22);
+  this->unit_sends_(STATE_HEAT_22);
+  EXPECT_EQ(published, 1);
+  this->unit_sends_(STATE_OFF);
+  EXPECT_EQ(published, 2);
+  this->unit_sends_(STATE_OFF);
+  EXPECT_EQ(published, 2);
+}
+
+// Each value the entity shows, changed on its own: published once for the change, not again for the same state,
+// and once more for the change back. A byte of the state the entity does not show changes nothing.
+TEST_F(MideaiClimateTest, PublishedWhenAnyShownValueChanged) {
+  this->climate_.set_supported_custom_fan_modes({FAN_MODE_SILENT, FAN_MODE_TURBO});
+  this->climate_.set_supported_custom_presets({PRESET_FREEZE_PROTECTION});
+  struct Row {
+    const char *what;
+    size_t index;
+    uint8_t value;
+    bool shown;
+  };
+  const Row rows[] = {
+      {"power off", 1, 0x00, true},
+      {"mode cool", 2, 0x46, true},
+      {"target 23", 13, 0x0B, true},
+      {"room 23", 11, 0x60, true},
+      {"room unknown", 11, 0xFF, true},
+      {"swing", 7, 0x0C, true},
+      {"fan low", 3, FAN_SPEED_LOW, true},
+      {"fan turbo, custom", 3, FAN_SPEED_TURBO, true},
+      {"eco", 9, 0x10, true},
+      {"freeze protection, custom", 21, 0x80, true},
+      {"outdoor temperature", 12, 0x40, false},
+      {"error code", 16, 0x05, false},
+  };
+  int published = 0;
+  this->climate_.add_on_state_callback([&](climate::Climate &) { published++; });
+  const std::string base = hex_of(from_hex(STATE_HEAT_22));
+  this->unit_sends_(base.c_str());
+  for (const Row &row : rows) {
+    SCOPED_TRACE(row.what);
+    published = 0;
+    const std::string changed = hex_of(state_with(row.index, row.value));
+    this->unit_sends_(changed.c_str());
+    this->unit_sends_(changed.c_str());
+    EXPECT_EQ(published, row.shown ? 1 : 0);
+    this->unit_sends_(base.c_str());
+    EXPECT_EQ(published, row.shown ? 2 : 0);
+  }
+}
+
+// One custom fan mode or preset for another is a change too.
+TEST_F(MideaiClimateTest, PublishedWhenTheCustomModeChanged) {
+  this->climate_.set_supported_custom_fan_modes({FAN_MODE_SILENT, FAN_MODE_TURBO});
+  int published = 0;
+  this->climate_.add_on_state_callback([&](climate::Climate &) { published++; });
+  this->unit_sends_(hex_of(state_with(3, FAN_SPEED_TURBO)).c_str());
+  this->unit_sends_(hex_of(state_with(3, FAN_SPEED_SILENT)).c_str());
+  EXPECT_EQ(published, 2);
+  EXPECT_STREQ(this->climate_.get_custom_fan_mode().c_str(), FAN_MODE_SILENT);
+}
+
 // Other responses do not touch the entity.
 TEST_F(MideaiClimateTest, OtherResponsesAreIgnored) {
   int published = 0;

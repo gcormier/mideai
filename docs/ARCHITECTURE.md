@@ -118,7 +118,8 @@ between `State`, `Capabilities` and `SetStateCommand` on one side and ESPHome's 
 (`Mideai::capabilities_used`, D-023), hears the hub's response callbacks, publishes the unit's state, and
 sends set state built from the unit's last state (or the set state still waiting, `Link::set_state_base`) plus
 the call, so nothing else changes. Leaving dry mode sends fan auto (C-30). Fan speeds are read by range, as units
-report speeds between midea's steps.
+report speeds between midea's steps. The state comes every second; the entity is
+published the first time and then only when something it shows changed.
 
 **Tests:** C++ unit tests of the mapping and of the entity against the hub and a mock UART
 (`tests/components/mideai/climate/`), pytest tests of the YAML, and YAML build tests per platform.

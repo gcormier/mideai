@@ -1,5 +1,6 @@
 #include "mideai_climate.h"
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -65,26 +66,38 @@ void MideaiClimate::on_response_(ResponseType type) {
     this->publish_unit_state_();
 }
 
+// The same temperature, NAN (unknown) included.
+static bool same_temperature(float a, float b) { return a == b || (std::isnan(a) && std::isnan(b)); }
+
 void MideaiClimate::publish_unit_state_() {
   const mideai_protocol::State &state = this->parent_->link().state();
-  this->mode = to_climate_mode(state);
+  bool changed = !this->published_;
+  const ClimateMode mode = to_climate_mode(state);
+  const ClimateSwingMode swing_mode = to_swing_mode(state.swing_mode);
+  changed |= mode != this->mode || swing_mode != this->swing_mode ||
+             !same_temperature(state.target_temperature, this->target_temperature) ||
+             !same_temperature(state.indoor_temperature, this->current_temperature);
+  this->mode = mode;
   this->target_temperature = state.target_temperature;
   this->current_temperature = state.indoor_temperature;
-  this->swing_mode = to_swing_mode(state.swing_mode);
+  this->swing_mode = swing_mode;
   // A custom fan mode or preset the YAML does not list cannot be set: the closest standard one is shown, not the
   // one before
   const FanMode fan = to_fan_mode(state.fan_speed);
   if (fan.custom != nullptr && this->find_custom_fan_mode_(fan.custom) != nullptr) {
-    this->set_custom_fan_mode_(fan.custom);
+    changed |= this->set_custom_fan_mode_(fan.custom);
   } else {
-    this->set_fan_mode_(fan.mode);
+    changed |= this->set_fan_mode_(fan.mode);
   }
   const Preset preset = to_preset(state);
   if (preset.custom != nullptr && this->find_custom_preset_(preset.custom) != nullptr) {
-    this->set_custom_preset_(preset.custom);
+    changed |= this->set_custom_preset_(preset.custom);
   } else {
-    this->set_preset_(preset.preset);
+    changed |= this->set_preset_(preset.preset);
   }
+  if (!changed)
+    return;
+  this->published_ = true;
   this->publish_state();
 }
 
