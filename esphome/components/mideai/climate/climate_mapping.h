@@ -47,12 +47,14 @@ static constexpr float DEFAULT_TARGET_TEMPERATURE = mideai_protocol::SetStateCom
 
 struct FanMode {
   climate::ClimateFanMode mode{climate::CLIMATE_FAN_AUTO};
-  const char *custom{nullptr};  // set for a custom fan mode, then `mode` is not used
+  // Set for a custom fan mode. `mode` is then the closest standard one, shown when the YAML does not list it.
+  const char *custom{nullptr};
 };
 
 struct Preset {
   climate::ClimatePreset preset{climate::CLIMATE_PRESET_NONE};
-  const char *custom{nullptr};  // set for a custom preset, then `preset` is not used
+  // Set for a custom preset. `preset` is then none, shown when the YAML does not list it.
+  const char *custom{nullptr};
 };
 
 // What a climate call changes; anything not set stays as the unit last reported it.

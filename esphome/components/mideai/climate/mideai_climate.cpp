@@ -60,14 +60,16 @@ void MideaiClimate::publish_unit_state_() {
   this->target_temperature = state.target_temperature;
   this->current_temperature = state.indoor_temperature;
   this->swing_mode = to_swing_mode(state.swing_mode);
+  // A custom fan mode or preset the YAML does not list cannot be set: the closest standard one is shown, not the
+  // one before
   const FanMode fan = to_fan_mode(state.fan_speed);
-  if (fan.custom != nullptr) {
+  if (fan.custom != nullptr && this->find_custom_fan_mode_(fan.custom) != nullptr) {
     this->set_custom_fan_mode_(fan.custom);
   } else {
     this->set_fan_mode_(fan.mode);
   }
   const Preset preset = to_preset(state);
-  if (preset.custom != nullptr) {
+  if (preset.custom != nullptr && this->find_custom_preset_(preset.custom) != nullptr) {
     this->set_custom_preset_(preset.custom);
   } else {
     this->set_preset_(preset.preset);

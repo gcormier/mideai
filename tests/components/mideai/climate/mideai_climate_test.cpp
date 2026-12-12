@@ -358,6 +358,28 @@ TEST_F(MideaiClimateTest, CustomFanModeAndPresetAreShown) {
   EXPECT_STREQ(this->climate_.get_custom_preset().c_str(), PRESET_FREEZE_PROTECTION);
 }
 
+// A custom fan speed or preset the YAML does not list cannot be shown. The closest standard one is, rather than
+// the one shown before: silent as low, turbo as high, freeze protection as none.
+TEST_F(MideaiClimateTest, UnlistedCustomFanModeAndPresetShowTheClosestStandardOne) {
+  this->unit_sends_(hex_of(state_with(3, FAN_SPEED_MEDIUM)).c_str());
+  ASSERT_TRUE(this->climate_.fan_mode.has_value());
+  EXPECT_EQ(*this->climate_.fan_mode, CLIMATE_FAN_MEDIUM);
+  this->unit_sends_(hex_of(state_with(3, FAN_SPEED_TURBO)).c_str());
+  EXPECT_FALSE(this->climate_.has_custom_fan_mode());
+  EXPECT_EQ(*this->climate_.fan_mode, CLIMATE_FAN_HIGH);
+  this->unit_sends_(hex_of(state_with(3, FAN_SPEED_SILENT)).c_str());
+  EXPECT_FALSE(this->climate_.has_custom_fan_mode());
+  EXPECT_EQ(*this->climate_.fan_mode, CLIMATE_FAN_LOW);
+
+  // Setup adds freeze protection while the capabilities are not known: here the unit does not offer it
+  this->climate_.set_supported_custom_presets({});
+  this->climate_.preset = CLIMATE_PRESET_ECO;
+  this->unit_sends_(hex_of(state_with(21, 0x80)).c_str());
+  EXPECT_FALSE(this->climate_.has_custom_preset());
+  ASSERT_TRUE(this->climate_.preset.has_value());
+  EXPECT_EQ(*this->climate_.preset, CLIMATE_PRESET_NONE);
+}
+
 // Other responses do not touch the entity.
 TEST_F(MideaiClimateTest, OtherResponsesAreIgnored) {
   int published = 0;

@@ -41,6 +41,7 @@ FanMode to_fan_mode(uint8_t speed) {
   if (speed == 0 || speed > FAN_SPEED_TURBO) {
     fan.mode = CLIMATE_FAN_AUTO;
   } else if (speed <= FAN_SPEED_SILENT) {
+    fan.mode = CLIMATE_FAN_LOW;
     fan.custom = FAN_MODE_SILENT;
   } else if (speed <= FAN_SPEED_LOW) {
     fan.mode = CLIMATE_FAN_LOW;
@@ -49,6 +50,7 @@ FanMode to_fan_mode(uint8_t speed) {
   } else if (speed <= FAN_SPEED_HIGH) {
     fan.mode = CLIMATE_FAN_HIGH;
   } else {
+    fan.mode = CLIMATE_FAN_HIGH;
     fan.custom = FAN_MODE_TURBO;
   }
   return fan;

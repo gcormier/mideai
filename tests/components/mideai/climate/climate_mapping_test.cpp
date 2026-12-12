@@ -70,22 +70,23 @@ TEST(ClimateMappingTest, FanSpeedsByRange) {
     ClimateFanMode mode;
     const char *custom;
   } cases[] = {
-      {1, CLIMATE_FAN_AUTO, FAN_MODE_SILENT},  {20, CLIMATE_FAN_AUTO, FAN_MODE_SILENT},
+      {1, CLIMATE_FAN_LOW, FAN_MODE_SILENT},   {20, CLIMATE_FAN_LOW, FAN_MODE_SILENT},
       {21, CLIMATE_FAN_LOW, nullptr},          {40, CLIMATE_FAN_LOW, nullptr},
       {41, CLIMATE_FAN_MEDIUM, nullptr},       {60, CLIMATE_FAN_MEDIUM, nullptr},
       {61, CLIMATE_FAN_HIGH, nullptr},         {80, CLIMATE_FAN_HIGH, nullptr},
-      {81, CLIMATE_FAN_AUTO, FAN_MODE_TURBO},  {92, CLIMATE_FAN_AUTO, FAN_MODE_TURBO},
-      {100, CLIMATE_FAN_AUTO, FAN_MODE_TURBO}, {101, CLIMATE_FAN_AUTO, nullptr},
+      {81, CLIMATE_FAN_HIGH, FAN_MODE_TURBO},  {92, CLIMATE_FAN_HIGH, FAN_MODE_TURBO},
+      {100, CLIMATE_FAN_HIGH, FAN_MODE_TURBO}, {101, CLIMATE_FAN_AUTO, nullptr},
       {102, CLIMATE_FAN_AUTO, nullptr},        {0, CLIMATE_FAN_AUTO, nullptr},
   };
   for (const auto &c : cases) {
     FanMode fan = to_fan_mode(c.speed);
+    // A custom speed also has the closest standard one, shown when the YAML does not list the custom one
+    EXPECT_EQ(fan.mode, c.mode) << int(c.speed);
     if (c.custom != nullptr) {
       ASSERT_NE(fan.custom, nullptr) << int(c.speed);
       EXPECT_STREQ(fan.custom, c.custom) << int(c.speed);
     } else {
       EXPECT_EQ(fan.custom, nullptr) << int(c.speed);
-      EXPECT_EQ(fan.mode, c.mode) << int(c.speed);
     }
   }
 }
