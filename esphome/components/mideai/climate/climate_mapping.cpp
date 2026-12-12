@@ -174,6 +174,10 @@ SetStateCommand to_command(const SetStateCommand &base, const Change &change) {
       command.sleep = preset == CLIMATE_PRESET_SLEEP;
     }
   }
+  // Some units report the power saving bit (byte 8, 0x08) with sleep. Sent back, it keeps the unit in sleep, so it
+  // goes when sleep does (dudanov/MideaUART#59).
+  if (base.sleep && !command.sleep)
+    command.power_saving = false;
   return command;
 }
 
