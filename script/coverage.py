@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path.cwd() / "script"))
 from build_helpers import (  # noqa: E402
     PLATFORMIO_GOOGLE_TEST_LIB,
     build_and_run,
+    get_platform_components,
     hash_components,
     load_test_manifest_overrides,
 )
@@ -64,7 +65,10 @@ def config_prefix() -> str:
 
 
 def build_dir(component: str) -> Path:
-    return BUILD_ROOT / f"{config_prefix()}-{hash_components([component])}"
+    # ESPHome's runner names the build after the component and the platforms its tests use (mideai's climate/),
+    # as build_and_run does
+    components = sorted([component, *get_platform_components([component], TESTS_DIR)])
+    return BUILD_ROOT / f"{config_prefix()}-{hash_components(components)}"
 
 
 def run_tests(component: str) -> int:
