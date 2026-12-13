@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace esphome::mideai_protocol {
@@ -87,6 +88,14 @@ struct Capabilities {
 
   // Set by each response: the unit has more capabilities to send.
   bool additional_capabilities{false};
+
+  // The ids the unit reported with a value, each once, so a feature it says it lacks (reported, not offered) can
+  // be told from one it does not mention. Ids past the size are not kept: reported() is false for them.
+  static constexpr uint8_t REPORTED_IDS_SIZE = 48;
+  std::array<uint16_t, REPORTED_IDS_SIZE> reported_ids{};
+  uint8_t reported_count{0};
+  bool reported(uint16_t id) const;
+  void add_reported(uint16_t id);
 
   bool swing_both() const;
   bool ieco_cool() const;

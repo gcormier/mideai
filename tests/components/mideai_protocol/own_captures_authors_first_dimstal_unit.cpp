@@ -114,6 +114,21 @@ static Capabilities parse_capabilities_replies() {
   return capabilities;
 }
 
+// Which ids the unit reported: those it says it lacks can be told from those it does not mention (D-023).
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, ReportedCapabilities) {
+  Capabilities c = parse_capabilities_replies();
+  EXPECT_EQ(c.reported_count, 18);
+  for (uint16_t id : {0x0212, 0x0018, 0x0214, 0x0215, 0x0216, 0x021A, 0x0210, 0x021F, 0x0225,   // first page
+                      0x0040, 0x021E, 0x0213, 0x0222, 0x0219, 0x0039, 0x0042, 0x0009, 0x000A})  // second page
+    EXPECT_TRUE(c.reported(id)) << id;
+  // Reported, and not offered: target humidity, aux electric heat
+  EXPECT_FALSE(c.humidity());
+  EXPECT_FALSE(c.aux_electric_heat);
+  // Not mentioned
+  EXPECT_FALSE(c.reported(0x0217));
+  EXPECT_FALSE(c.reported(0x004B));
+}
+
 TEST(OwnCapturesAuthorsFirstDimstalUnitTest, Capabilities) {
   Capabilities c = parse_capabilities_replies();
   EXPECT_FALSE(c.additional_capabilities);  // the second reply ends with 00

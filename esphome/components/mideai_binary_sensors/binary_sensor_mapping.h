@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "esphome/components/mideai_protocol/capabilities.h"
 #include "esphome/components/mideai_protocol/response.h"
 #include "esphome/components/mideai_protocol/state.h"
 
@@ -50,5 +51,10 @@ uint16_t binary_sensor_property(BinarySensorType type);
 // Whether a response of this type carries the flag: only then is it published, so a flag the unit never sent is
 // unknown, not off.
 bool binary_sensor_updated_by(BinarySensorType type, mideai_protocol::ResponseType response);
+// Whether a capability speaks for the binary sensor, so the hub decides at boot whether to show it (D-023).
+bool binary_sensor_has_capability(BinarySensorType type);
+// False only when the unit reported the capabilities that speak for the binary sensor, and they say the unit lacks
+// it. A unit that does not mention them keeps it: better one too many than one too few (D-023).
+bool binary_sensor_offered(BinarySensorType type, const mideai_protocol::Capabilities &capabilities);
 
 }  // namespace esphome::mideai_binary_sensors

@@ -159,4 +159,29 @@ TEST(SensorMappingTest, Unknown) {
   EXPECT_FLOAT_EQ(sensor_value(SensorType::SENSOR_TYPE_ERROR_CODE, state), 0);
 }
 
+// Only the humidity setpoint has a capability (0x021F): hidden when the unit reports it with no humidity setting,
+// shown when it does not mention it or offers either setting.
+TEST(SensorMappingTest, Capabilities) {
+  using mideai_protocol::Capabilities;
+  for (size_t i = 0; i < static_cast<size_t>(SensorType::SENSOR_TYPE_COUNT); i++) {
+    const auto type = static_cast<SensorType>(i);
+    EXPECT_EQ(sensor_has_capability(type), type == SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT) << i;
+    Capabilities nothing_offered;
+    nothing_offered.add_reported(0x021F);
+    EXPECT_EQ(sensor_offered(type, nothing_offered), !sensor_has_capability(type)) << i;
+    EXPECT_TRUE(sensor_offered(type, Capabilities{})) << i;
+  }
+  const auto setpoint = SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT;
+  Capabilities c;
+  c.add_reported(0x021F);
+  EXPECT_FALSE(sensor_offered(setpoint, c));
+  c.humidity_auto_set = true;
+  EXPECT_TRUE(sensor_offered(setpoint, c));
+  c.humidity_auto_set = false;
+  c.humidity_manual_set = true;
+  EXPECT_TRUE(sensor_offered(setpoint, c));
+  EXPECT_FALSE(sensor_has_capability(SensorType::SENSOR_TYPE_COUNT));
+  EXPECT_TRUE(sensor_offered(SensorType::SENSOR_TYPE_COUNT, Capabilities{}));
+}
+
 }  // namespace esphome::mideai_sensors::testing

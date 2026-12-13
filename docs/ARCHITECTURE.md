@@ -140,7 +140,9 @@ The buttons are made the same way: `mideai_buttons` makes one per action. Self c
 properties with self clean (0x0039) on, as midea-lan and msmart-ng do, and the self clean binary sensor shows
 whether it runs. Filter reset: the hub sends set state as the unit last reported it, with byte 10 bit 7 (C-28).
 Each button is shown only when the capabilities offer it (`button_supported`): the hub holds the boot until
-the start-up is done and hides the others (D-023).
+the start-up is done and hides the others (D-023). The sensors and binary sensors that a capability speaks for
+(`sensor_offered`, `binary_sensor_offered` in their mappings) are hidden the same way, but only when the unit
+says it lacks them.
 Tests with the shell's, in `tests/components/mideai/`, since the hub loads them.
 
 ## 4. Configuration layer

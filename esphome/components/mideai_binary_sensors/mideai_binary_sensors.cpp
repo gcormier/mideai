@@ -24,6 +24,12 @@ void MideaiBinarySensors::set_binary_sensor(BinarySensorType type, binary_sensor
     this->parent_->add_poll_group(group);
   if (property != 0)
     this->parent_->add_poll_property(static_cast<mideai_protocol::PropertyId>(property));
+  if (binary_sensor_has_capability(type)) {
+    auto offered = [type](const mideai_protocol::Capabilities &c) { return binary_sensor_offered(type, c); };
+    // The compiler checks for null when it moves the pointer to its EntityBase, behind the vtable: a branch the
+    // generated code never takes, as it passes every binary sensor it made (D-019)
+    this->parent_->add_entity_condition(binary_sensor, offered);  // GCOVR_EXCL_BR_LINE
+  }
 }
 
 void MideaiBinarySensors::setup() {

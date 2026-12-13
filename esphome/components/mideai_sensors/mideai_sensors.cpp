@@ -18,9 +18,16 @@ void MideaiSensors::set_sensor(SensorType type, sensor::Sensor *sensor) {
     return;
   this->sensors_[index] = sensor;
   // Before the hub's setup, which hands its config to the link: the generated code sets the parent first
+  if (this->parent_ == nullptr)
+    return;
   const uint8_t group = sensor_group(type);
-  if (group != 0 && this->parent_ != nullptr)
+  if (group != 0)
     this->parent_->add_poll_group(group);
+  if (sensor_has_capability(type)) {
+    this->parent_->add_entity_condition(sensor, [type](const mideai_protocol::Capabilities &capabilities) {
+      return sensor_offered(type, capabilities);
+    });
+  }
 }
 
 void MideaiSensors::setup() {

@@ -384,8 +384,10 @@ void parse_capabilities(const uint8_t *payload, size_t length, Capabilities &cap
     const uint8_t size = payload[offset + 2];
     if (size > length - offset - CAPABILITY_ENTRY_HEADER_LENGTH)
       break;
-    if (size > 0)
+    if (size > 0) {
       read_capability(id, payload + offset + CAPABILITY_ENTRY_HEADER_LENGTH, size, capabilities);
+      capabilities.add_reported(id);
+    }
     offset += CAPABILITY_ENTRY_HEADER_LENGTH + size;
   }
   // What is left is [more capabilities flag, message id]. A non-zero flag means the unit has an

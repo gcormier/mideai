@@ -450,7 +450,8 @@ filter (`fresh_filter_reset`). midea-lan reads and writes it as independent aux 
   (`common_filter_reset`) is the filter reset in Midea's Lua and midea-local, and node-mideahvac's
   `cleanFanTime`, set when the filter warning is acknowledged.
 - Decided: the filter reset sends only byte 10 bit 7. Byte 22 bit 3 stays independent aux heat, as the unit
-  reported it. A unit with a fresh air filter would show whether it needs byte 22 (docs/devices.md).
+  reported it. A unit with an electric aux heater would show what byte 22 bit 3 does there, and one with a fresh
+  air filter whether it needs byte 22 (docs/devices.md).
 
 ## Framing
 

@@ -446,18 +446,29 @@ An entity can name what it needs from the unit's capabilities (`Mideai::add_enti
 holds the boot (`can_proceed`) until the link's start-up is done, the capabilities included, and hides every
 entity whose condition fails (`EntityBase::set_internal`): Home Assistant never sees it. The boot waits at most
 `CAPABILITIES_WAIT_MS` (10 s); a silent unit ends the start-up sooner, as each request is given up after its
-attempts. Capabilities not known by then, or `start_on_boot: false`, hide every entity with a condition. So far
-the buttons have one: self clean (0x0039) and filter reset (a filter reminder, 0x0217).
+attempts. Capabilities not known by then (no capabilities answer, the start-up not done in time, or
+`start_on_boot: false`, which also skips the wait) show every entity.
+
+- **Buttons** are shown only when the unit lists what they do: self clean (0x0039) and filter reset (a filter
+  reminder, 0x0217). A button that does nothing is no use.
+- **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
+  says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
+  setpoint (0x021F as 0), the self clean binary sensor (0x0039), the purifier (0x021E, as msmart-ng's purifier)
+  and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng). Only
+  where we are confident: the rest stays, data shown too often being better than data missing.
 
 **Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at
 worst. ESPHome tells Home Assistant which entities there are once, when it connects, and an entity can only be
 hidden before that: `set_internal` documents that it must be decided during setup, and suggests holding setup
 with `can_proceed()` for an answer from a device handshake. Remembering the capabilities in flash would avoid
-the wait but show a change only after the next reboot.
+the wait but show a change only after the next reboot. Units are known to have features they do not list
+(TODO.md: self clean on authors_comfee_unit), so a sensor is hidden only on the unit's own word. `start_on_boot:
+false` is for developers, who want to see everything.
 
 **What it costs:** Wi-Fi, and with it the API, starts a few seconds later, the length of the start-up (about
 2 to 3 s on our units, at most 10 s). Entities are decided once per boot: a unit that sends its capabilities
-too late keeps them hidden until the next boot, and the log says so (`capabilities not known`).
+too late shows every entity until the next boot, and the log says so (`Capabilities not known`). The ids the
+unit reported take 98 bytes of RAM (up to 48 ids; more are not kept, and their entities stay).
 
 ## D-024: We support every device that speaks the Midea protocol, and aim for all its features
 

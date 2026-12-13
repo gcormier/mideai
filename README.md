@@ -77,8 +77,22 @@ On or off: the flags the unit reports that the climate entity does not show alre
 | `filter_reset` | Clears the unit's filter reminder |
 
 A button is shown only on units whose capabilities offer it: self clean (capability 0x0039) and a filter reminder
-(0x0217). To know which, `mideai` waits at boot until the unit has sent its capabilities, a few seconds and at
-most 10, before Wi-Fi starts. With `start_on_boot: false` it does not wait, and the buttons are hidden.
+(0x0217).
+
+### Entities the unit does not offer
+
+To know what a unit offers, `mideai` waits at boot until it has sent its capabilities, a few seconds and at most
+10, before Wi-Fi starts. Then it hides the buttons the unit does not list, and the sensors it says it lacks:
+
+| Hidden | When the unit's capabilities say |
+| ------ | -------------------------------- |
+| `humidity_setpoint` | no humidity setting (0x021F is 0) |
+| `self_clean` binary sensor | no self clean (0x0039 is not 1) |
+| `purifier` | no ioniser (0x021E is not 1) |
+| `aux_heat`, `aux_heat_only` | no electric heater (0x0219 is not 1) and no aux mode (0x0214) |
+
+A sensor the unit does not mention stays: better a sensor too many than one too few. When the capabilities are not
+known (the unit does not answer, or `start_on_boot: false`, which also skips the wait), every entity is shown.
 
 ## Using it
 

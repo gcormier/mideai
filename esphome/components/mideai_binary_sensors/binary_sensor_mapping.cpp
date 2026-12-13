@@ -108,4 +108,40 @@ bool binary_sensor_updated_by(BinarySensorType type, ResponseType response) {
   return (BINARY_SENSORS[index].sources & response_bit(response)) != 0;
 }
 
+bool binary_sensor_has_capability(BinarySensorType type) {
+  switch (type) {
+    case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT:
+    case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY:
+    case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
+    case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
+      return true;
+    default:
+      return false;
+  }
+}
+
+static bool reported(const mideai_protocol::Capabilities &capabilities, mideai_protocol::CapabilityId id) {
+  return capabilities.reported(static_cast<uint16_t>(id));
+}
+
+bool binary_sensor_offered(BinarySensorType type, const mideai_protocol::Capabilities &capabilities) {
+  using mideai_protocol::CapabilityId;
+  switch (type) {
+    case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT:
+    case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY:
+      // No heater: no electric aux heat (0x0219) and no aux mode among the modes (0x0214), both reported. As
+      // msmart-ng, which offers aux heat for either.
+      return !reported(capabilities, CapabilityId::CAPABILITY_ID_AUX_ELECTRIC_HEAT) ||
+             !reported(capabilities, CapabilityId::CAPABILITY_ID_MODES) || capabilities.aux_electric_heat ||
+             capabilities.aux_heat_mode || capabilities.aux_mode;
+    case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
+      // The ioniser (0x021E), as msmart-ng's purifier
+      return !reported(capabilities, CapabilityId::CAPABILITY_ID_ANION) || capabilities.anion;
+    case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
+      return !reported(capabilities, CapabilityId::CAPABILITY_ID_SELF_CLEAN) || capabilities.self_clean;
+    default:
+      return true;
+  }
+}
+
 }  // namespace esphome::mideai_binary_sensors

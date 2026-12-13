@@ -114,4 +114,60 @@ TEST(BinarySensorMappingTest, SelfCleanIsAProperty) {
   EXPECT_EQ(binary_sensor_property(BinarySensorType::BINARY_SENSOR_TYPE_COUNT), 0);
 }
 
+// Aux heat, aux heat only, purifier and self clean have capabilities; every other binary sensor is always shown.
+TEST(BinarySensorMappingTest, Capabilities) {
+  using mideai_protocol::Capabilities;
+  Capabilities reported_none_offered;
+  for (uint16_t id : {0x0219, 0x0214, 0x021E, 0x0039})
+    reported_none_offered.add_reported(id);
+  for (size_t i = 0; i <= COUNT; i++) {
+    const auto type = static_cast<BinarySensorType>(i);
+    const bool has = type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN;
+    EXPECT_EQ(binary_sensor_has_capability(type), has) << i;
+    // Not mentioned: shown
+    EXPECT_TRUE(binary_sensor_offered(type, Capabilities{})) << i;
+    // Reported, not offered: hidden
+    EXPECT_EQ(binary_sensor_offered(type, reported_none_offered), !has) << i;
+  }
+}
+
+// Aux heat is hidden only when both the electric heater (0x0219) and the modes (0x0214) are reported, and none
+// offers it.
+TEST(BinarySensorMappingTest, AuxHeatCapabilities) {
+  using mideai_protocol::Capabilities;
+  for (auto type :
+       {BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT, BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY}) {
+    Capabilities c;
+    c.add_reported(0x0219);
+    EXPECT_TRUE(binary_sensor_offered(type, c));  // the modes not mentioned
+    c.add_reported(0x0214);
+    EXPECT_FALSE(binary_sensor_offered(type, c));
+    c.aux_electric_heat = true;
+    EXPECT_TRUE(binary_sensor_offered(type, c));
+    c.aux_electric_heat = false;
+    c.aux_heat_mode = true;
+    EXPECT_TRUE(binary_sensor_offered(type, c));
+    c.aux_heat_mode = false;
+    c.aux_mode = true;
+    EXPECT_TRUE(binary_sensor_offered(type, c));
+    Capabilities modes_only;
+    modes_only.add_reported(0x0214);
+    EXPECT_TRUE(binary_sensor_offered(type, modes_only));  // the heater not mentioned
+  }
+}
+
+// Purifier and self clean are shown when the unit offers them.
+TEST(BinarySensorMappingTest, PurifierAndSelfCleanOffered) {
+  mideai_protocol::Capabilities c;
+  c.add_reported(0x021E);
+  c.add_reported(0x0039);
+  c.anion = true;
+  c.self_clean = true;
+  EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, c));
+  EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, c));
+}
+
 }  // namespace esphome::mideai_binary_sensors::testing

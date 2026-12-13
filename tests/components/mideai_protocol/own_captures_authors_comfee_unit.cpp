@@ -22,6 +22,18 @@ static ParseResult parse_into(const char *hex, State &state, Capabilities &capab
 
 // One page of 7 entries, with no byte after them: no more to come. The unit sent the same page for
 // b5 01 11, b5 01 00 and b5 01 01 00, so it has no second page (C-18).
+// Which ids the unit reported (D-023): it says it has no filter reminder, and does not mention target humidity.
+TEST(OwnCapturesAuthorsComfeeUnitTest, ReportedCapabilities) {
+  State state;
+  Capabilities c;
+  parse_into("aa29ac00000000000303b5071202010113020101140201011502010116020101170201001a020101dedb", state, c);
+  EXPECT_EQ(c.reported_count, 7);
+  for (uint16_t id : {0x0212, 0x0213, 0x0214, 0x0215, 0x0216, 0x0217, 0x021A})
+    EXPECT_TRUE(c.reported(id)) << id;
+  EXPECT_FALSE(c.reported(0x021F));
+  EXPECT_FALSE(c.reported(0x0039));
+}
+
 TEST(OwnCapturesAuthorsComfeeUnitTest, Capabilities) {
   State state;
   Capabilities c;

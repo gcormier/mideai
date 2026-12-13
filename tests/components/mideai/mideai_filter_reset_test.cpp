@@ -5,7 +5,9 @@
 
 #include <string>
 
+#include "esphome/components/mideai_binary_sensors/mideai_binary_sensors.h"
 #include "esphome/components/mideai_buttons/mideai_button.h"
+#include "esphome/components/mideai_sensors/mideai_sensors.h"
 #include "esphome/components/mideai_protocol/command.h"
 
 namespace esphome::mideai::testing {
@@ -13,6 +15,14 @@ namespace esphome::mideai::testing {
 using ::testing::NiceMock;
 using mideai_buttons::ButtonType;
 using mideai_buttons::MideaiButton;
+using mideai_binary_sensors::BinarySensorType;
+using mideai_binary_sensors::MideaiBinarySensors;
+using mideai_sensors::MideaiSensors;
+using mideai_sensors::SensorType;
+
+// authors_comfee_unit's one capabilities page (own_captures.md): 0x0217 = 0, no 0x021F, no 0x0039
+static constexpr const char *CAPABILITIES_COMFEE =
+    "aa29ac00000000000303b5071202010113020101140201011502010116020101170201001a020101dedb";
 
 // A capabilities answer with a filter reminder: b5, one entry, id 0x0217, length 1, value 1. No unit of ours
 // lists one (docs/devices.md); built as their pages are, with two zero bytes before the CRC-8.
@@ -97,14 +107,69 @@ TEST_F(MideaiFilterResetTest, BootWaitsAndHidesWhatIsNotOffered) {
   EXPECT_FALSE(self_clean.is_internal());
   EXPECT_TRUE(filter_reset.is_internal());
   EXPECT_NE(log.find("1 of 2 entities hidden: the unit does not offer them"), std::string::npos) << log;
-  EXPECT_EQ(log.find("capabilities not known"), std::string::npos) << log;
+  EXPECT_EQ(log.find("Capabilities not known"), std::string::npos) << log;
   // Decided once
   EXPECT_TRUE(this->can_proceed_());
   log = captured_log([&] { this->hub_.dump_config(); });
   EXPECT_NE(log.find("Entities hidden (not offered by the unit): 1"), std::string::npos) << log;
 }
 
-// A start-up that takes longer than CAPABILITIES_WAIT_MS lets the boot go on then, and hides every button.
+// Sensors and binary sensors are hidden only when the unit says it lacks what they show. authors_first_dimstal_unit
+// reports no target humidity (0x021F = 0), no electric heater (0x0219 = 0) and no aux mode (0x0214 = 1), and has
+// an ioniser and self clean.
+TEST_F(MideaiFilterResetTest, SensorsTheUnitSaysItLacksAreHidden) {
+  MideaiSensors sensors;
+  sensors.set_parent(&this->hub_);
+  sensor::Sensor humidity_setpoint, indoor_temperature;
+  sensors.set_sensor(SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT, &humidity_setpoint);
+  sensors.set_sensor(SensorType::SENSOR_TYPE_INDOOR_TEMPERATURE, &indoor_temperature);
+  MideaiBinarySensors binary_sensors;
+  binary_sensors.set_parent(&this->hub_);
+  binary_sensor::BinarySensor aux_heat, aux_heat_only, purifier, self_clean, filter_alert;
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT, &aux_heat);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY, &aux_heat_only);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, &purifier);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, &self_clean);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_FILTER_ALERT, &filter_alert);
+  this->setup_();
+  this->run_for_(10, from_hex(CAPABILITIES));
+  this->run_for_(10, from_hex(CAPABILITIES_2));
+  const std::string log = captured_log([&] { this->boot_(); });
+  EXPECT_TRUE(humidity_setpoint.is_internal());
+  EXPECT_TRUE(aux_heat.is_internal());
+  EXPECT_TRUE(aux_heat_only.is_internal());
+  EXPECT_FALSE(indoor_temperature.is_internal());
+  EXPECT_FALSE(purifier.is_internal());
+  EXPECT_FALSE(self_clean.is_internal());
+  EXPECT_FALSE(filter_alert.is_internal());
+  EXPECT_NE(log.find("3 of 5 entities hidden"), std::string::npos) << log;
+}
+
+// authors_comfee_unit does not mention target humidity or self clean: their sensors stay. The self clean button
+// is shown only when the unit lists self clean, so it goes.
+TEST_F(MideaiFilterResetTest, SensorsTheUnitDoesNotMentionStay) {
+  MideaiSensors sensors;
+  sensors.set_parent(&this->hub_);
+  sensor::Sensor humidity_setpoint;
+  sensors.set_sensor(SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT, &humidity_setpoint);
+  MideaiBinarySensors binary_sensors;
+  binary_sensors.set_parent(&this->hub_);
+  binary_sensor::BinarySensor self_clean, aux_heat;
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, &self_clean);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT, &aux_heat);
+  MideaiButton self_clean_button;
+  this->add_button_(self_clean_button, ButtonType::BUTTON_TYPE_SELF_CLEAN);
+  this->setup_();
+  this->run_for_(10, from_hex(CAPABILITIES_COMFEE));
+  this->boot_();
+  EXPECT_FALSE(humidity_setpoint.is_internal());
+  EXPECT_FALSE(self_clean.is_internal());
+  EXPECT_FALSE(aux_heat.is_internal());  // 0x0214 reported, 0x0219 not mentioned
+  EXPECT_TRUE(self_clean_button.is_internal());
+}
+
+// A start-up that takes longer than CAPABILITIES_WAIT_MS lets the boot go on then. The capabilities are not
+// known, so every button is shown: better too many than too few.
 TEST_F(MideaiFilterResetTest, BootWaitsAtMostTheLimit) {
   this->hub_.set_num_attempts(10);
   MideaiButton self_clean, filter_reset;
@@ -117,21 +182,31 @@ TEST_F(MideaiFilterResetTest, BootWaitsAtMostTheLimit) {
   EXPECT_GE(waited, Mideai::CAPABILITIES_WAIT_MS);
   EXPECT_LT(waited, Mideai::CAPABILITIES_WAIT_MS + 100);
   EXPECT_FALSE(this->hub_.link().started());
-  EXPECT_TRUE(self_clean.is_internal());
-  EXPECT_TRUE(filter_reset.is_internal());
-  EXPECT_NE(log.find("2 of 2 entities hidden: the unit does not offer them (capabilities not known)"),
-            std::string::npos)
-      << log;
+  EXPECT_FALSE(self_clean.is_internal());
+  EXPECT_FALSE(filter_reset.is_internal());
+  EXPECT_NE(log.find("Capabilities not known: every entity shown"), std::string::npos) << log;
+  EXPECT_EQ(captured_log([&] { this->hub_.dump_config(); }).find("hidden"), std::string::npos);
 }
 
-// Without start_on_boot the boot does not wait: the capabilities cannot come, so the buttons are hidden.
+// A unit that answers no capabilities query ends the start-up without them: every button is shown.
+TEST_F(MideaiFilterResetTest, NoCapabilitiesShowEverything) {
+  MideaiButton self_clean;
+  this->add_button_(self_clean, ButtonType::BUTTON_TYPE_SELF_CLEAN);
+  this->setup_();
+  const std::string log = captured_log([&] { this->boot_(); });
+  EXPECT_TRUE(this->hub_.link().started());
+  EXPECT_FALSE(self_clean.is_internal());
+  EXPECT_NE(log.find("Capabilities not known: every entity shown"), std::string::npos) << log;
+}
+
+// Without start_on_boot (a developer's setting) the boot does not wait, and every button is shown.
 TEST_F(MideaiFilterResetTest, NoWaitWithoutStartOnBoot) {
   this->hub_.set_start_on_boot(false);
   MideaiButton self_clean;
   this->add_button_(self_clean, ButtonType::BUTTON_TYPE_SELF_CLEAN);
   this->setup_();
   EXPECT_TRUE(this->can_proceed_());
-  EXPECT_TRUE(self_clean.is_internal());
+  EXPECT_FALSE(self_clean.is_internal());
 }
 
 // With no entity to decide, the boot does not wait, and nothing is logged or shown in the settings.

@@ -31,5 +31,9 @@ check. If you have one, please open an issue.
   code does; neither of our units has the capability, so the button is hidden on both. Most of what we built
   from Midea's code and the other projects worked on the first try, so we are hopeful. A unit with a fresh air
   filter would also show whether that filter needs byte 22 as well (C-28).
+- A unit with an electric auxiliary heater (capability 0x0219 is 1, `aux_electric_heat` in the capabilities
+  log): turn independent aux heat (heater only) on and off with the remote or the app, with `log_frames` on.
+  Set state byte 22 bit 3 is independent aux heat to midea-lan and Midea's Lua, and the fresh air filter reset
+  to midea-local and the Lua too (C-28): the frames would show which.
 - A four-way cassette unit, whose louvres (guide strips) can be set one by one. `mideai` reads their state
   but does not support them yet (C-08).

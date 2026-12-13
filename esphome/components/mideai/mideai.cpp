@@ -69,17 +69,21 @@ bool Mideai::can_proceed() {
     return false;
   this->entities_decided_ = true;
   const mideai_protocol::Capabilities &capabilities = this->link_.capabilities();
-  for (auto &[entity, supported] : this->entity_conditions_) {
-    if (supported(capabilities))
-      continue;
-    entity->set_internal(true);
-    this->entities_hidden_++;
-    ESP_LOGD(TAG, "'%s' hidden: the unit does not offer it", LOG_STR_ARG(entity->get_log_name()));
-  }
-  if (!this->entity_conditions_.empty()) {
-    ESP_LOGI(TAG, "%u of %u entities hidden: the unit does not offer them%s", this->entities_hidden_,
-             static_cast<unsigned>(this->entity_conditions_.size()),
-             this->link_.started() ? "" : " (capabilities not known)");
+  const bool known = this->link_.started() && capabilities.reported_count != 0;
+  if (this->entity_conditions_.empty()) {
+    // Nothing to decide
+  } else if (!known) {
+    ESP_LOGI(TAG, "Capabilities not known: every entity shown");
+  } else {
+    for (auto &[entity, supported] : this->entity_conditions_) {
+      if (supported(capabilities))
+        continue;
+      entity->set_internal(true);
+      this->entities_hidden_++;
+      ESP_LOGD(TAG, "'%s' hidden: the unit does not offer it", LOG_STR_ARG(entity->get_log_name()));
+    }
+    ESP_LOGI(TAG, "%u of %u entities hidden: the unit does not offer them", this->entities_hidden_,
+             static_cast<unsigned>(this->entity_conditions_.size()));
   }
   this->entity_conditions_.clear();
   this->entity_conditions_.shrink_to_fit();

@@ -10,12 +10,9 @@
 
 ## Features
 
-- Hide the other entities a unit does not offer, as the buttons are (D-023): `add_entity_condition` takes any
-  entity. For each sensor and binary sensor, find the capability that offers it, if any, and hide it on units
-  without: for example the humidity setpoint (0x021F, target humidity) and the self clean binary sensor
-  (0x0039). Check each against Midea's Lua before trusting the capability; the energy sensors (0x0216) wait
-  for the group 4 items below. Entities no capability speaks for
-  (most group data) stay, and a dead group leaves them unknown.
+- More entities to hide when the unit says it lacks them (D-023), once we are sure of the capability: the
+  louver angle sensors (0x0009, 0x000A), the fresh air filter alert (0x004B), the filter alert (0x0217) and
+  the energy sensors (0x0216, after the group 4 items below).
 
 - `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
   power sensors. Remove it, or say why it stays.

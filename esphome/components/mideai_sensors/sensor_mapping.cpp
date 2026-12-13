@@ -1,5 +1,7 @@
 #include "sensor_mapping.h"
 
+#include "esphome/components/mideai_protocol/command.h"
+
 #include <cmath>
 
 namespace esphome::mideai_sensors {
@@ -142,6 +144,17 @@ bool sensor_updated_by(SensorType type, ResponseType response) {
   if (index >= static_cast<size_t>(SensorType::SENSOR_TYPE_COUNT))
     return false;
   return (SENSORS[index].sources & response_bit(response)) != 0;
+}
+
+bool sensor_has_capability(SensorType type) { return type == SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT; }
+
+bool sensor_offered(SensorType type, const mideai_protocol::Capabilities &capabilities) {
+  // The humidity setpoint: capability 0x021F says whether the target humidity can be set, automatically or by
+  // hand (Midea's Lua `b5_humidity`). With 0 the unit has none, as authors_first_dimstal_unit reports.
+  if (type != SensorType::SENSOR_TYPE_HUMIDITY_SETPOINT)
+    return true;
+  const auto humidity = static_cast<uint16_t>(mideai_protocol::CapabilityId::CAPABILITY_ID_HUMIDITY);
+  return !capabilities.reported(humidity) || capabilities.humidity();
 }
 
 }  // namespace esphome::mideai_sensors

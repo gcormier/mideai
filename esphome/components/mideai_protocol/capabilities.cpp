@@ -35,6 +35,19 @@ uint8_t Capabilities::ieco_number() const {
 // msmart-ng: unsure of the difference between the notice and the clean value
 bool Capabilities::filter_reminder() const { return this->filter_notice; }
 
+bool Capabilities::reported(uint16_t id) const {
+  for (uint8_t i = 0; i < this->reported_count; i++) {
+    if (this->reported_ids[i] == id)
+      return true;
+  }
+  return false;
+}
+
+void Capabilities::add_reported(uint16_t id) {
+  if (this->reported_count < REPORTED_IDS_SIZE && !this->reported(id))
+    this->reported_ids[this->reported_count++] = id;
+}
+
 bool Capabilities::humidity() const { return this->humidity_auto_set || this->humidity_manual_set; }
 
 bool Capabilities::target_humidity() const { return this->humidity_manual_set; }

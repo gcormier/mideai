@@ -71,7 +71,8 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   // not sent.
   bool reset_filter();
   // An entity shown only on units whose capabilities offer it: `supported` decides once, at boot, when
-  // can_proceed lets the boot go on. Unknown capabilities (no answer, or no start_on_boot) hide it. Before setup.
+  // can_proceed lets the boot go on. Capabilities not known by then (no start_on_boot, the start-up not done in
+  // time, or no capabilities answer) show every entity: better too many than too few. Before setup.
   void add_entity_condition(EntityBase *entity, std::function<bool(const mideai_protocol::Capabilities &)> supported);
   // The entities hear here what a frame from the unit changed; the shell does not know them (D-020).
   void add_on_response_callback(std::function<void(mideai_protocol::ResponseType)> &&callback) {
