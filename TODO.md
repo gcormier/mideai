@@ -113,6 +113,9 @@ tests first, and its tests fail until it is implemented (D-020).
 ## Announce
 
 - announce broadly
+  . reddit
+  . discord
+  . notify a few people i spoke to
 
 ## Research
 
