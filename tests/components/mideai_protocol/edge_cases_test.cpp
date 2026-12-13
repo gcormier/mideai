@@ -146,6 +146,21 @@ TEST(EdgeCasesPropertiesTest, EntryWithoutRoom) {
   EXPECT_EQ(write_property_entry(0x0018, value, sizeof(value), true, out.data(), out.size()), 0u);
 }
 
+// No payload at all: no entry, and nothing read from it
+TEST(EdgeCasesPropertiesTest, ReaderOfAnEmptyPayload) {
+  PropertyEntry entry;
+  PropertyReader reader(nullptr, 0);
+  EXPECT_FALSE(reader.next(entry));
+}
+
+// A payload of one byte has no count: no entry
+TEST(EdgeCasesPropertiesTest, ReaderOfOneByte) {
+  const uint8_t payload[] = {0xB1};
+  PropertyEntry entry;
+  PropertyReader reader(payload, sizeof(payload));
+  EXPECT_FALSE(reader.next(entry));
+}
+
 // msmart-ng: breeze away direction (0x0058) is a byte, cascade (0x0059) is on and a direction, flash (0x0067)
 // is a flag
 TEST(EdgeCasesPropertiesTest, BreezeAwayDirectionCascadeAndFlash) {

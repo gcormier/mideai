@@ -8,9 +8,6 @@
 
 namespace esphome::mideai_protocol {
 
-// Parsers are written test first (see docs/DECISIONS.md, D-004); those still below the state response
-// are not implemented yet.
-
 // Shortest payloads, without the CRC-8, that hold each part of a state response. midea-lan's limits
 // count the CRC-8, so each is one more there.
 static constexpr size_t STATE_MIN_LENGTH = 17;
