@@ -74,6 +74,7 @@ struct GroupThreeCase {
   uint16_t actual_speed;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const GroupThreeCase &c, std::ostream *os) { *os << c.name; }
 
 class OwnCapturesAuthorsFirstDimstalUnitGroupThreeTest : public ::testing::TestWithParam<GroupThreeCase> {};

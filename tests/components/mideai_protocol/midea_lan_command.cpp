@@ -107,6 +107,7 @@ struct SetPropertiesCase {
   const char *expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const SetPropertiesCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanSetPropertiesTest : public ::testing::TestWithParam<SetPropertiesCase> {};
@@ -358,6 +359,7 @@ struct FreshAirCase {
   const char *expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const FreshAirCase &c, std::ostream *os) {
   *os << (c.exhaust ? "exhaust" : "intake") << (c.power ? " on " : " off ") << int(c.speed);
 }

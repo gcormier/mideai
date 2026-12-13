@@ -134,6 +134,7 @@ struct TailCase {
   bool State::*field;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const TailCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanStateTailTest : public ::testing::TestWithParam<TailCase> {};
@@ -187,6 +188,7 @@ struct LowTemperatureCase {
   float expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const LowTemperatureCase &c, std::ostream *os) {
   *os << c.standard << " with extension " << int(c.extension);
 }

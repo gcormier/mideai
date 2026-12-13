@@ -86,6 +86,7 @@ struct SetStateCase {
   const char *expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const SetStateCase &c, std::ostream *os) { *os << c.name; }
 
 static SetStateCommand baseline() {

@@ -105,6 +105,7 @@ struct PowerSample {
   double power;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const PowerSample &c, std::ostream *os) { *os << c.hex; }
 
 class MideaLanBcdEnergyBinaryPowerTest : public ::testing::TestWithParam<PowerSample> {};
@@ -297,6 +298,7 @@ struct DefrostCase {
   bool defrost;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const DefrostCase &c, std::ostream *os) { *os << c.hex; }
 
 class MideaLanDefrostTest : public ::testing::TestWithParam<DefrostCase> {};
@@ -326,6 +328,7 @@ struct DiagnosticCase {
   uint16_t expected_hours;  // 0: unknown
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const DiagnosticCase &c, std::ostream *os) {
   *os << "phase " << int(c.phase) << " hours " << c.hours;
 }
@@ -375,6 +378,7 @@ struct LayoutCase {
   FrameType frame_type;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const LayoutCase &c, std::ostream *os) {
   *os << c.header << " length " << c.length << " frame type " << int(c.frame_type);
 }

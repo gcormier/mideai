@@ -418,7 +418,7 @@ device core does not use the shell (D-020), and an entity's mapping does not use
 of ours it may include, the ESPHome headers it may include, the C++ standard headers it may include, and the
 tokens it must not contain outside comments and strings. It has its own tests (`tests/script/`), one per rule,
 each with a file that breaks it and one that keeps it, and a test that this repository keeps them all.
-`script/clang-tidy` runs clang-tidy with ESPHome's `.clang-tidy` over the components, in CI.
+`script/clang-tidy` runs clang-tidy with ESPHome's `.clang-tidy` over the components and their tests, in CI.
 
 **Why:** the entities need the protocol's types to say anything about the unit, so forbidding layer skips would
 only add copies of `State` in the shell. What matters is that nothing points up. The earlier `script/check-layers`
@@ -433,7 +433,9 @@ unit test build of the hub (which `script/test` has made, with the defines our c
 sanitizer and precompiled header flags, adds ESPHome's tidy warnings, and reads our headers from this
 repository first. Libraries such as googletest are passed as system headers (`-isystem`), as ESPHome's own
 script does, so findings inside their macros (`TEST()` expands to a `goto` and a global) are not reported.
-Only findings in our components count. The tests are not checked yet: their own findings are left for later.
+Findings in our components and their tests count, headers included, as ESPHome's script counts every header
+in its repository. Where gtest needs a name ESPHome's naming rules refuse (`PrintTo`), the line says so with
+`NOLINTNEXTLINE`, as ESPHome's own tests do.
 
 **Not checked:** the Python side. The shell's `__init__.py` imports the entity components, which is the one
 dependency that points up, as D-021 needs.

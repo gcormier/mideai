@@ -26,7 +26,7 @@ class LinkPropertiesTest : public LinkTest {
 
   // authors_first_dimstal_unit, answering the properties query unless `silent`
   void unit_(bool silent, bool self_clean = false) {
-    this->unit_answers([silent, self_clean](const std::vector<uint8_t> &frame) -> std::optional<std::vector<uint8_t>> {
+    this->unit_answers_([silent, self_clean](const std::vector<uint8_t> &frame) -> std::optional<std::vector<uint8_t>> {
       const std::string what = describe(frame);
       if (what == "type 03 b1")
         return silent ? std::nullopt : std::optional<std::vector<uint8_t>>(self_clean_answer(self_clean));
@@ -49,23 +49,23 @@ MIDEAI_LINK_TEST_SUITE(LinkPropertiesTest);
 // The properties are asked for once polling begins, then every 30 s, and the answer fills the state.
 TEST_P(LinkPropertiesTest, PolledEvery30Seconds) {
   this->unit_(false, true);
-  this->start();
-  this->run_until(100000);
-  const std::vector<uint32_t> times = this->times_of("type 03 b1");
+  this->start_();
+  this->run_until_(100000);
+  const std::vector<uint32_t> times = this->times_of_("type 03 b1");
   ASSERT_GE(times.size(), 3u);
   for (size_t i = 1; i < times.size(); i++) {
     EXPECT_GE(times[i] - times[i - 1], 30000u);
     EXPECT_LT(times[i] - times[i - 1], 31000u);
   }
-  EXPECT_TRUE(this->link().state().self_clean);
-  EXPECT_FALSE(this->link().properties_dead());
+  EXPECT_TRUE(this->get_link_().state().self_clean);
+  EXPECT_FALSE(this->get_link_().properties_dead());
 }
 
 // The query asks for exactly the properties set: b1, the count, then each id little endian.
 TEST_P(LinkPropertiesTest, AsksForWhatIsSet) {
   this->unit_(false);
-  this->start();
-  this->run_until(20000);
+  this->start_();
+  this->run_until_(20000);
   bool found = false;
   for (const Written &w : this->listener_.written) {
     if (describe(w.bytes) != "type 03 b1")
@@ -82,20 +82,20 @@ TEST_P(LinkPropertiesTest, AsksForWhatIsSet) {
 TEST_P(LinkPropertiesTest, NoneSetNoQuery) {
   this->config_.poll_properties = {};
   this->unit_(false);
-  this->start();
-  this->run_until(100000);
-  EXPECT_TRUE(this->times_of("type 03 b1").empty());
+  this->start_();
+  this->run_until_(100000);
+  EXPECT_TRUE(this->times_of_("type 03 b1").empty());
 }
 
 // A query the unit never answers is given up after three polls, each with every attempt, until the next start.
 TEST_P(LinkPropertiesTest, UnansweredIsDropped) {
   this->unit_(true);
-  this->start();
-  this->run_until(300000);
-  EXPECT_EQ(this->times_of("type 03 b1").size(), 9u);
-  EXPECT_TRUE(this->link().properties_dead());
-  this->link().start(this->now_);
-  EXPECT_FALSE(this->link().properties_dead());
+  this->start_();
+  this->run_until_(300000);
+  EXPECT_EQ(this->times_of_("type 03 b1").size(), 9u);
+  EXPECT_TRUE(this->get_link_().properties_dead());
+  this->get_link_().start(this->now_);
+  EXPECT_FALSE(this->get_link_().properties_dead());
 }
 
 }  // namespace esphome::mideai_link::testing

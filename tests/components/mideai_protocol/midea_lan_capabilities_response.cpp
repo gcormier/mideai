@@ -31,7 +31,7 @@ static Capabilities parse_entries(uint8_t count, std::initializer_list<std::vect
   return capabilities;
 }
 
-static Capabilities parse_one(std::vector<uint8_t> entry) { return parse_entries(1, {entry}); }
+static Capabilities parse_one(const std::vector<uint8_t> &entry) { return parse_entries(1, {entry}); }
 
 // test_message_query_b5: a notification (frame type 0x05) carries live property values. midea-lan checks
 // that indoor humidity, screen display, breezeless and both louver angles are decoded and breeze away
@@ -256,6 +256,7 @@ struct IecoCase {
   bool supported;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const IecoCase &c, std::ostream *os) { *os << int(c.start) << ", " << int(c.end); }
 
 class MideaLanIecoTest : public ::testing::TestWithParam<IecoCase> {};

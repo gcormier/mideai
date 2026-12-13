@@ -86,6 +86,7 @@ struct IndoorCase {
   float indoor;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const IndoorCase &c, std::ostream *os) { *os << c.source; }
 
 class CommunityTracesHvacsharkIndoorTest : public ::testing::TestWithParam<IndoorCase> {};
@@ -118,6 +119,7 @@ struct FollowMeQueryCase {
   uint8_t value;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const FollowMeQueryCase &c, std::ostream *os) { *os << c.temperature << " C"; }
 
 class CommunityTracesHvacsharkFollowMeQueryTest : public ::testing::TestWithParam<FollowMeQueryCase> {};

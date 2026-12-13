@@ -214,22 +214,22 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
   }
 
   // Builds the link; call it after changing config_.
-  Link &link() {
+  Link &get_link_() {
     if (!this->link_.has_value())
       this->link_.emplace(&this->listener_, this->config_);
     return *this->link_;
   }
 
   // Starts the link at `at`.
-  void start(uint32_t at = 0) {
-    this->run_until(at);
-    this->link().start(this->now_);
+  void start_(uint32_t at = 0) {
+    this->run_until_(at);
+    this->get_link_().start(this->now_);
   }
 
   // Runs the loop every millisecond up to `at` (relative to the start time), delivering what the unit says on
   // the way.
-  void run_until(uint32_t at) {
-    Link &link = this->link();
+  void run_until_(uint32_t at) {
+    Link &link = this->get_link_();
     while (this->now_ - this->t0_ < at) {
       this->now_++;
       this->deliver_due_();
@@ -238,24 +238,24 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
   }
 
   // The unit sends `bytes` at `at`, all at once, then the loop runs.
-  void unit_sends(uint32_t at, const std::vector<uint8_t> &bytes) {
-    this->run_until(at);
-    this->link().receive(bytes.data(), bytes.size(), this->now_);
-    this->link().loop(this->now_);
+  void unit_sends_(uint32_t at, const std::vector<uint8_t> &bytes) {
+    this->run_until_(at);
+    this->get_link_().receive(bytes.data(), bytes.size(), this->now_);
+    this->get_link_().loop(this->now_);
   }
 
   // The fake unit: answers each frame the link writes, as `answer` says, starting `delay_ms` after the frame
   // has left. No answer for frames `answer` returns nothing for.
-  void unit_answers(std::function<std::optional<std::vector<uint8_t>>(const std::vector<uint8_t> &)> answer,
-                    uint32_t delay_ms = 60) {
+  void unit_answers_(std::function<std::optional<std::vector<uint8_t>>(const std::vector<uint8_t> &)> answer,
+                     uint32_t delay_ms = 60) {
     this->answer_ = std::move(answer);
     this->answer_delay_ms_ = delay_ms;
   }
 
   // A unit like authors_first_dimstal_unit: answers the RAC serial query, the appliance info, both capabilities
   // pages, the state, set state and the group queries; not the electronic id or the network status.
-  void unit_like_authors_first_dimstal_unit(uint32_t delay_ms = 60) {
-    this->unit_answers(
+  void unit_like_authors_first_dimstal_unit_(uint32_t delay_ms = 60) {
+    this->unit_answers_(
         [](const std::vector<uint8_t> &frame) -> std::optional<std::vector<uint8_t>> {
           const std::string what = describe(frame);
           if (what == "rac serial")
@@ -272,7 +272,7 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
             return authors_first_dimstal_unit::set_state_answer();
           if (what == "group 4")
             return authors_first_dimstal_unit::group_4();
-          if (what.rfind("group ", 0) == 0)
+          if (what.starts_with("group "))
             return group_answer(0x40 | (frame[13] & 0x0F));
           return std::nullopt;
         },
@@ -280,14 +280,15 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
   }
 
   // What the link wrote, described, in order.
-  std::vector<std::string> written() const {
+  std::vector<std::string> written_() const {
     std::vector<std::string> out;
+    out.reserve(this->listener_.written.size());
     for (const auto &w : this->listener_.written)
       out.push_back(describe(w.bytes));
     return out;
   }
   // The times (relative to the start time) at which frames described as `what` were written.
-  std::vector<uint32_t> times_of(const std::string &what) const {
+  std::vector<uint32_t> times_of_(const std::string &what) const {
     std::vector<uint32_t> out;
     for (const auto &w : this->listener_.written) {
       if (describe(w.bytes) == what)
@@ -297,7 +298,7 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
   }
   // The end of the n-th written frame on the wire, relative to the start time.
   // The build has no exceptions, so a frame that is not there fails the test instead of aborting the run.
-  uint32_t end_of(size_t n) const {
+  uint32_t end_of_(size_t n) const {
     if (n >= this->listener_.written.size()) {
       ADD_FAILURE() << "no frame " << n << " was written";
       return 0;
@@ -308,19 +309,19 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
 
   // Starts with no unit answering and runs until the RAC serial query is out; `end` is the end of it.
   void rac_serial_out_(uint32_t &end) {
-    this->start();
+    this->start_();
     ASSERT_EQ(this->listener_.written.size(), 1u);
-    this->run_until(this->end_of(0) + this->config_.frame_gap_ms);
-    ASSERT_EQ(this->written(), (std::vector<std::string>{"electronic id", "rac serial"}));
-    end = this->end_of(1);
+    this->run_until_(this->end_of_(0) + this->config_.frame_gap_ms);
+    ASSERT_EQ(this->written_(), (std::vector<std::string>{"electronic id", "rac serial"}));
+    end = this->end_of_(1);
   }
 
   // Starts a authors_first_dimstal_unit-like link and runs until the start-up is done.
   void started_() {
-    this->unit_like_authors_first_dimstal_unit();
-    this->start();
-    this->run_until(4000);
-    ASSERT_TRUE(this->link().started());
+    this->unit_like_authors_first_dimstal_unit_();
+    this->start_();
+    this->run_until_(4000);
+    ASSERT_TRUE(this->get_link_().started());
   }
 
   void unit_hears_(const Written &w) {
@@ -339,7 +340,7 @@ class LinkTest : public ::testing::TestWithParam<uint32_t> {
       if (this->now_ - this->t0_ >= p.at + wire_time_ms(p.bytes.size())) {
         std::vector<uint8_t> bytes = std::move(p.bytes);
         this->pending_.erase(this->pending_.begin() + i);
-        this->link().receive(bytes.data(), bytes.size(), this->now_);
+        this->get_link_().receive(bytes.data(), bytes.size(), this->now_);
       } else {
         i++;
       }

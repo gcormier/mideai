@@ -185,7 +185,7 @@ The layers are checked, not just a convention (D-022):
   fails on an include of a layer above, on a relative include such as `"../mideai_link/link.h"`, and
   on a C++ file in a folder that belongs to no layer, so a new component has to be added to the table.
 - `script/clang-tidy` (run in CI after `script/test`) runs clang-tidy with ESPHome's `.clang-tidy` over the
-  components, with the headers and defines of the unit test build.
+  components and their tests, with the headers and defines of the unit test build.
 
 ## Where things go
 

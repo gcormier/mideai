@@ -191,11 +191,11 @@ static std::vector<uint8_t> state_with(size_t index, uint8_t value) {
 }
 
 static std::string hex_of(const std::vector<uint8_t> &bytes) {
-  static const char *const digits = "0123456789abcdef";
+  static const char *const DIGITS = "0123456789abcdef";
   std::string hex;
   for (uint8_t b : bytes) {
-    hex += digits[b >> 4];
-    hex += digits[b & 0x0F];
+    hex += DIGITS[b >> 4];
+    hex += DIGITS[b & 0x0F];
   }
   return hex;
 }

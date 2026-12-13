@@ -93,7 +93,13 @@ def base_arguments(commands: Path) -> list[str]:
 
 
 def our_files() -> list[Path]:
-    return sorted((ROOT / "esphome" / "components").glob("mideai*/**/*.cpp"))
+    """Every .cpp of our components and of their C++ unit tests."""
+    return sorted(
+        [
+            *(ROOT / "esphome" / "components").glob("mideai*/**/*.cpp"),
+            *(ROOT / "tests" / "components").glob("mideai*/**/*.cpp"),
+        ]
+    )
 
 
 def tidy(file: Path, arguments: list[str], fix: bool) -> tuple[Path, int, str]:
@@ -102,7 +108,7 @@ def tidy(file: Path, arguments: list[str], fix: bool) -> tuple[Path, int, str]:
         "--quiet",
         f"--config-file={DEV / '.clang-tidy'}",
         # Findings in our headers count, ESPHome's are not ours to fix
-        f"--header-filter=^{ROOT / 'esphome' / 'components'}/",
+        f"--header-filter=^{ROOT}/(esphome|tests)/components/",
         "--warnings-as-errors=*",
     ]
     if fix:
@@ -126,7 +132,7 @@ def main() -> int:
         "files",
         nargs="*",
         type=Path,
-        help="files to check (default: every component .cpp)",
+        help="files to check (default: every .cpp of the components and their tests)",
     )
     args = parser.parse_args()
     if not CLANG_TIDY.is_file():

@@ -17,6 +17,7 @@ struct ParseCase {
   uint16_t minutes;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const ParseCase &c, std::ostream *os) {
   *os << "value " << int(c.value) << " correction " << int(c.correction);
 }

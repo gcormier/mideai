@@ -86,9 +86,10 @@ TEST(BinarySensorMappingTest, Values) {
     State state;
     EXPECT_FALSE(binary_sensor_value(type, state)) << static_cast<int>(type);
     set(state);
-    for (const auto &[other, unused] : cases)
+    for (const auto &[other, unused] : cases) {
       EXPECT_EQ(binary_sensor_value(other, state), other == type)
           << static_cast<int>(type) << " " << static_cast<int>(other);
+    }
   }
   EXPECT_FALSE(binary_sensor_value(BinarySensorType::BINARY_SENSOR_TYPE_COUNT, State{}));
 }
