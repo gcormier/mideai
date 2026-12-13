@@ -337,4 +337,19 @@ TEST_F(MideaiSwitchesTest, NothingToReplace) {
   EXPECT_FALSE(this->purifier_.is_internal());
 }
 
+// The unit is off: it ignores the toggle then (C-26), so none is sent, and the warning says why. Asking for what the
+// display is already needs nothing, and says nothing.
+TEST_F(MideaiSwitchesTest, DisplayNotToggledWhileOff) {
+  this->listening_(from_hex(STATE_OFF));
+  ASSERT_FALSE(this->hub_.link().state().power_on);
+  const bool on = this->hub_.link().state().display_on;
+  std::string log = captured_log([&] { this->display_.control(on); });
+  EXPECT_EQ(log.find("Display not switched"), std::string::npos) << log;
+  log = captured_log([&] { this->display_.control(!on); });
+  EXPECT_NE(log.find("Display not switched: the unit is off"), std::string::npos) << log;
+  EXPECT_EQ(this->hub_.link().display_on_expected(), on);
+  this->start_();
+  EXPECT_EQ(this->count_(is_toggle), 0u);
+}
+
 }  // namespace esphome::mideai::testing

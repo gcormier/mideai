@@ -155,7 +155,8 @@ says it lacks them.
 The switches are made the same way: `mideai_switches` makes one per flag that can be set, and each shows the
 unit's state as a binary sensor would. Display: the hub sends the display toggle (C-26), which only flips the
 display, so the link counts the toggles on their way (`Link::request_display`, `display_on_expected`) and sends
-one only when the display will not be as asked once they are done. Purifier: the hub sends set state built on
+one only when the display will not be as asked once they are done, and only while the unit is on: off, it ignores
+the toggle (C-26). Purifier: the hub sends set state built on
 `Link::set_state_base`, with byte 9, 0x20. Each switch is shown only when the capabilities offer it
 (`switch_supported`), or always when the hub's `supported_switches` lists it; while it is shown, the binary
 sensor of the same flag is hidden (D-023).

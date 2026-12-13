@@ -176,6 +176,11 @@ bool Mideai::set_display(bool on) {
     ESP_LOGW(TAG, "Display not switched: the unit's state is not known yet");
     return false;
   }
+  // The unit ignores the toggle while off and does not keep it for later: its display is dark then anyway (C-26)
+  if (!this->link_.state().power_on && this->link_.display_on_expected() != on) {
+    ESP_LOGW(TAG, "Display not switched: the unit is off, and ignores the display toggle then");
+    return false;
+  }
   if (!this->link_.request_display(on)) {
     ESP_LOGW(TAG, "Display not switched: the request queue is full");
     return false;

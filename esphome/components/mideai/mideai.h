@@ -70,9 +70,10 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   // a unit whose capabilities list a filter reminder, once its state is known. False, with a warning, when it is
   // not sent.
   bool reset_filter();
-  // Switches the display on or off with the display toggle (C-26), once the unit's state is known; nothing is sent
-  // when it will be so already (Link::request_display). Not gated on the capabilities: the display switch is shown
-  // by them, or by the YAML (supported_switches). False, with a warning, when it is not sent.
+  // Switches the display on or off with the display toggle (C-26), once the unit's state is known and while the unit
+  // is on, as it ignores the toggle while off; nothing is sent when it will be so already (Link::request_display). Not
+  // gated on the capabilities: the display switch is shown by them, or by the YAML (supported_switches). False, with a
+  // warning, when it is not sent.
   bool set_display(bool on);
   // Switches the purifier (ioniser, set state byte 9, 0x20) on or off with set state, built on the one still on its
   // way (Link::set_state_base), once the unit's state is known; nothing is sent when it will be so already. False,

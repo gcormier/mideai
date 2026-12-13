@@ -450,7 +450,8 @@ beep. Midea's 2024 Lua plugin sends `41 61 …`, also when the buzzer is off; Mi
   and the display flag (state byte 14) still on; the display switch stays on, and switching it on again sends
   nothing. Seen by eye: the display goes dark when the unit is switched off, the toggle changes nothing, and
   the display is lit again when the unit is switched on. The unit ignores the toggle while off and does not keep
-  it for later; the display flag is the setting, not whether the display is lit.
+  it for later; the display flag is the setting, not whether the display is lit. So `mideai` sends no toggle
+  while the unit is off, and logs why.
 - Decided: `41 61`, with no beep option. The unit decides when to beep.
 
 ### C-27

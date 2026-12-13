@@ -15,9 +15,8 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
-- The display switch with the unit off: authors_first_dimstal_unit ignores the toggle then (C-26), and the
-  switch stays as the unit reports it. Consider not sending it while the unit is off, with a warning that says
-  why, once another unit confirms it does the same.
+- The display switch sends no toggle while the unit is off, as authors_first_dimstal_unit ignores it then (C-26).
+  Check on another unit that it does the same, and does not keep the toggle for when it is switched on.
 
 - `supported_switches` lets an owner show a switch the unit does not list. Buttons may need the same, if self
   clean turns out to work on a unit that does not list it (authors_comfee_unit, below).

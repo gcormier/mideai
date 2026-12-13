@@ -84,7 +84,7 @@ A button is shown only on units whose capabilities offer it: self clean (capabil
 
 | Switch | What |
 | ------ | ---- |
-| `display` | The front display, switched with the display toggle |
+| `display` | The front display, switched with the display toggle; only while the unit is on, as it ignores it when off |
 | `purifier` | The purifier (ioniser) |
 
 A switch shows what the unit reports, and moves once the unit has taken the change. It is shown only on units whose
