@@ -4,14 +4,24 @@
 
 ## Tests
 
-- Find out whether midea-local has anything midea-lan lacks that `mideai` needs: B1 filter status, filter
-  reset, and some short-frame cases.
 - Port the real frames from midea_ac_lan (group 5 diagnostics, follow me in the state response).
 - Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
   device layer.
   
 
 ## Features
+
+- A "reset filter" button, like self clean, offered when capability 0x0217 lists a filter reminder. Midea's
+  Lua resets the filter with set state byte 10 bit 7 (`common_filter_reset`), and the fresh air filter with
+  byte 22 bit 3 (`fresh_filter_reset`). midea-local does the same (`MessageGeneralSet.reset_filter`, commit
+  `b8fc9b1`), and node-mideahvac names byte 10 bit 7 `cleanFanTime`, set when the filter warning is
+  acknowledged. node-mideahvac names byte 22 bit 3 `windBlowing`, so send only byte 10 until a capture shows
+  byte 22. Tests first: midea-local's reset bits in `test_message_general_set`, as `midea_local_*` (D-013).
+  Then check on a unit with the filter alert on that it clears. Not taken from midea-local, as no other
+  source and not Midea's Lua has them, and its tests are synthetic: the reset through set properties (0x00B8,
+  0x003D, 0x0085, 0x00CC), the sub-protocol reset (`AB`, `C0 01`), and reading property 0x003D (5 bytes,
+  the last the filter full flag) in the properties response. Midea's Lua reads the filter from 0x0409
+  (level and value) instead; `filter_alert` stays from the state.
 
 - `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
   power sensors. Remove it, or say why it stays.
