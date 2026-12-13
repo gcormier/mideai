@@ -92,8 +92,14 @@ To know what a unit offers, `mideai` waits at boot until it has sent its capabil
 | `purifier` | no ioniser (0x021E is not 1) |
 | `aux_heat`, `aux_heat_only` | no electric heater (0x0219 is not 1) and no aux mode (0x0214) |
 
-A sensor the unit does not mention stays: better a sensor too many than one too few. When the capabilities are not
-known (the unit does not answer, or `start_on_boot: false`, which also skips the wait), every entity is shown.
+A sensor the unit does not mention stays: better a sensor too many than one too few. The climate entity gets the
+modes, presets and swing modes the unit reports in the same way (`autoconf`). When the capabilities are not known
+by then (the unit does not answer in time, or `start_on_boot: false`), every entity is shown, and the climate
+entity offers every mode, preset and swing mode `mideai` can send. This is decided once per boot.
+
+`start_on_boot: false` is for developers only: the dongle only listens after boot and sends nothing until
+`mideai.start` (see [docs/CAPTURING.md](docs/CAPTURING.md)). It skips the wait, so it shows everything, whether
+the unit has it or not.
 
 ## Using it
 
@@ -151,8 +157,8 @@ climate:
 ```
 
 Every sensor, binary sensor and button in the tables above is created by the `mideai:` block with no further YAML,
-and the technical ones start disabled in Home Assistant. The modes, presets and swing modes the unit reports are added to the
-ones you list (`autoconf`, on by default), so the lists can be left out.
+and the technical ones start disabled in Home Assistant. The modes, presets and swing modes the unit reports at boot are added
+to the ones you list (`autoconf`, on by default), so the lists can be left out.
 
 The pins are those of the SLWF-01 Pro v2.1. With another ESP8266 or an ESP32 board, use the pins your unit is wired to.
 

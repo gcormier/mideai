@@ -14,6 +14,10 @@ using namespace climate;
 using mideai_protocol::ResponseType;
 
 void MideaiClimate::setup() {
+  // After the hub's can_proceed, so its capabilities are decided (D-023)
+  if (this->autoconf_ &&
+      (!this->parent_->capabilities_used() || this->parent_->link().capabilities().freeze_protection))
+    this->add_freeze_protection_();
   this->parent_->add_on_response_callback([this](ResponseType type) { this->on_response_(type); });
   if (this->external_sensor_ != nullptr) {
     this->parent_->set_follow_me(true);
@@ -34,16 +38,11 @@ void MideaiClimate::dump_config() {
 }
 
 void MideaiClimate::on_response_(ResponseType type) {
-  if (type == ResponseType::RESPONSE_TYPE_CAPABILITIES) {
-    this->capabilities_known_ = true;
-    if (this->autoconf_ && this->parent_->link().capabilities().freeze_protection)
-      this->add_freeze_protection_();
-  } else if (type == ResponseType::RESPONSE_TYPE_STATE) {
+  if (type == ResponseType::RESPONSE_TYPE_STATE)
     this->publish_unit_state_();
-  }
 }
 
-// As midea: freeze protection is added once the unit reports it, to the custom presets from the YAML.
+// As midea: freeze protection is added when the unit reports it, to the custom presets from the YAML.
 void MideaiClimate::add_freeze_protection_() {
   const auto &existing = this->get_traits().get_supported_custom_presets();
   for (const char *preset : existing) {
@@ -87,9 +86,16 @@ ClimateTraits MideaiClimate::traits() {
   traits.add_supported_fan_mode(CLIMATE_FAN_LOW);
   traits.add_supported_fan_mode(CLIMATE_FAN_MEDIUM);
   traits.add_supported_fan_mode(CLIMATE_FAN_HIGH);
-  if (this->autoconf_ && this->capabilities_known_) {
-    const mideai_protocol::Capabilities &capabilities = this->parent_->link().capabilities();
-    add_traits(traits, capabilities);
+  if (this->autoconf_) {
+    // Capabilities not known: everything the protocol can send, over the full range of the defaults
+    static const mideai_protocol::Capabilities NOT_KNOWN{};
+    const bool used = this->parent_->capabilities_used();
+    const mideai_protocol::Capabilities &capabilities = used ? this->parent_->link().capabilities() : NOT_KNOWN;
+    if (used) {
+      add_traits(traits, capabilities);
+    } else {
+      add_all_traits(traits);
+    }
     traits.set_visual_min_temperature(min_temperature(capabilities));
     traits.set_visual_max_temperature(max_temperature(capabilities));
   }

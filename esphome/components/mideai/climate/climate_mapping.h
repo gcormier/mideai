@@ -80,6 +80,8 @@ mideai_protocol::SetStateCommand to_command(const mideai_protocol::State &state,
 // The modes, presets and swing modes the unit reports (autoconf). Fan auto, low, medium and high are always
 // there, as in midea; custom fan modes and presets are the entity's.
 void add_traits(climate::ClimateTraits &traits, const mideai_protocol::Capabilities &capabilities);
+// Every mode, preset and swing mode the protocol can send: for a unit whose capabilities are not known.
+void add_all_traits(climate::ClimateTraits &traits);
 float min_temperature(const mideai_protocol::Capabilities &capabilities);
 float max_temperature(const mideai_protocol::Capabilities &capabilities);
 

@@ -114,7 +114,8 @@ additions.
 no logging, and no ESPHome header but the climate values the climate mapping translates to. The entity class
 wires the mapping to the hub. `climate/climate_mapping.h` holds plain functions
 between `State`, `Capabilities` and `SetStateCommand` on one side and ESPHome's climate values on the other.
-`MideaiClimate` only wires them up: it hears the hub's response callbacks, publishes the unit's state, and
+`MideaiClimate` only wires them up: it takes its traits from the capabilities as the hub decided them at boot
+(`Mideai::capabilities_used`, D-023), hears the hub's response callbacks, publishes the unit's state, and
 sends set state built from the unit's last state (or the set state still waiting, `Link::set_state_base`) plus
 the call, so nothing else changes. Leaving dry mode sends fan auto (C-30). Fan speeds are read by range, as units
 report speeds between midea's steps.

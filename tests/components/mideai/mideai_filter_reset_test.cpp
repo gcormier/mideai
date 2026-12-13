@@ -104,6 +104,7 @@ TEST_F(MideaiFilterResetTest, BootWaitsAndHidesWhatIsNotOffered) {
   log = captured_log([&] { waited = this->boot_(); });
   EXPECT_LT(waited, Mideai::CAPABILITIES_WAIT_MS);
   EXPECT_TRUE(this->hub_.link().started());
+  EXPECT_TRUE(this->hub_.capabilities_used());
   EXPECT_FALSE(self_clean.is_internal());
   EXPECT_TRUE(filter_reset.is_internal());
   EXPECT_NE(log.find("1 of 2 entities hidden: the unit does not offer them"), std::string::npos) << log;
@@ -205,14 +206,20 @@ TEST_F(MideaiFilterResetTest, NoWaitWithoutStartOnBoot) {
   MideaiButton self_clean;
   this->add_button_(self_clean, ButtonType::BUTTON_TYPE_SELF_CLEAN);
   this->setup_();
-  EXPECT_TRUE(this->can_proceed_());
+  const std::string log = captured_log([&] { EXPECT_TRUE(this->can_proceed_()); });
+  EXPECT_FALSE(this->hub_.capabilities_used());
   EXPECT_FALSE(self_clean.is_internal());
+  EXPECT_NE(log.find("Capabilities not known (start_on_boot: false): every entity shown"), std::string::npos) << log;
 }
 
-// With no entity to decide, the boot does not wait, and nothing is logged or shown in the settings.
-TEST_F(MideaiFilterResetTest, NoWaitWithoutConditions) {
+// With no entity to decide the boot waits all the same: the climate entity needs the capabilities too. Nothing is
+// hidden, so nothing is shown in the settings.
+TEST_F(MideaiFilterResetTest, WaitsWithoutConditions) {
   this->setup_();
-  const std::string log = captured_log([&] { EXPECT_TRUE(this->can_proceed_()); });
+  EXPECT_FALSE(this->can_proceed_());
+  this->run_for_(10, from_hex(CAPABILITIES));
+  const std::string log = captured_log([&] { this->boot_(); });
+  EXPECT_TRUE(this->hub_.capabilities_used());
   EXPECT_EQ(log.find("hidden"), std::string::npos) << log;
   EXPECT_EQ(captured_log([&] { this->hub_.dump_config(); }).find("hidden"), std::string::npos);
 }

@@ -59,7 +59,9 @@ button:
       - mideai.start: ac
 ```
 
-With `start_on_boot: false` the dongle boots and only listens: it logs whatever the unit sends on its own, and
+`start_on_boot: false` is a setting for developers and captures only: the dongle does not wait for the unit's
+capabilities at boot, so every entity and every climate mode is shown, whether the unit has it or not. With it the
+dongle boots and only listens: it logs whatever the unit sends on its own, and
 sends nothing, until you start it. That way the log can be running before the first frame goes out, so the start-up
 is in it from the first byte: the dongle introduces itself, asks for the unit's capabilities, then polls. With the
 default, `start_on_boot: true`, the start-up happens right at boot, before you can connect to the log.

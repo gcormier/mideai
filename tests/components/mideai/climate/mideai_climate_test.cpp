@@ -20,11 +20,14 @@ class MideaiClimateTest : public ::testing::Test {
  protected:
   void SetUp() override {
     this->hub_.set_uart_parent(&this->uart_);
-    // Only listen: the tests start the link when they want frames out
+    // Only listen: the tests start the link when they want frames out. The capabilities are not known at boot,
+    // so the entity offers everything.
     this->hub_.set_start_on_boot(false);
     this->climate_.set_parent(&this->hub_);
     LoopBlockingGuard clock{nullptr, nullptr, this->now_};
     this->hub_.setup();
+    // As ESPHome's boot: the climate entity is set up once the hub lets the boot go on
+    EXPECT_TRUE(this->hub_.can_proceed());
     this->climate_.setup();
   }
 
@@ -92,30 +95,169 @@ TEST_F(MideaiClimateTest, PowerOffIsShownAsOff) {
 
 // Traits
 
-// Before the capabilities arrive the entity offers what the YAML lists, and fan auto, low, medium, high.
-TEST_F(MideaiClimateTest, TraitsBeforeTheCapabilities) {
+// Without start_on_boot (a developer's setting) the capabilities are not known at boot: the entity offers every
+// mode, preset and swing mode the protocol can send, freeze protection, and the full temperature range.
+TEST_F(MideaiClimateTest, WithoutStartOnBootEverythingIsOffered) {
+  ClimateTraits traits = this->climate_.get_traits();
+  for (ClimateMode mode : {CLIMATE_MODE_OFF, CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT,
+                           CLIMATE_MODE_DRY, CLIMATE_MODE_FAN_ONLY})
+    EXPECT_TRUE(traits.supports_mode(mode)) << mode;
+  for (ClimatePreset preset : {CLIMATE_PRESET_NONE, CLIMATE_PRESET_ECO, CLIMATE_PRESET_BOOST, CLIMATE_PRESET_SLEEP})
+    EXPECT_TRUE(traits.supports_preset(preset)) << preset;
+  for (ClimateSwingMode swing :
+       {CLIMATE_SWING_OFF, CLIMATE_SWING_VERTICAL, CLIMATE_SWING_HORIZONTAL, CLIMATE_SWING_BOTH})
+    EXPECT_TRUE(traits.supports_swing_mode(swing)) << swing;
+  EXPECT_TRUE(traits.supports_fan_mode(CLIMATE_FAN_MEDIUM));
+  EXPECT_TRUE(traits.supports_custom_preset(PRESET_FREEZE_PROTECTION));
+  EXPECT_TRUE(traits.has_feature_flags(CLIMATE_SUPPORTS_CURRENT_TEMPERATURE));
+  EXPECT_FLOAT_EQ(traits.get_visual_min_temperature(), 16.0f);
+  EXPECT_FLOAT_EQ(traits.get_visual_max_temperature(), 30.0f);
+}
+
+// Decided at boot: capabilities that come later change nothing until the next boot (D-023).
+TEST_F(MideaiClimateTest, CapabilitiesAfterTheBootChangeNothing) {
+  this->capabilities_();
+  EXPECT_TRUE(this->climate_.get_traits().supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_FALSE(this->hub_.capabilities_used());
+}
+
+// Without autoconf the entity offers what the YAML lists, and fan auto, low, medium, high.
+TEST_F(MideaiClimateTest, WithoutAutoconfOnlyTheYaml) {
+  this->climate_.set_autoconf(false);
   this->climate_.set_supported_modes({CLIMATE_MODE_HEAT});
+  this->capabilities_();
   ClimateTraits traits = this->climate_.get_traits();
   EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_HEAT));
   EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_OFF));
   EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_COOL));
+  EXPECT_TRUE(traits.get_supported_presets().empty());
   EXPECT_TRUE(traits.supports_fan_mode(CLIMATE_FAN_MEDIUM));
-  EXPECT_TRUE(traits.has_feature_flags(CLIMATE_SUPPORTS_CURRENT_TEMPERATURE));
 }
 
-TEST_F(MideaiClimateTest, AutoconfAddsTheCapabilities) {
-  this->capabilities_();
+// Nothing listed and nothing added: no mode at all, not even off, and no preset or swing mode.
+TEST_F(MideaiClimateTest, WithoutAutoconfAndModesNothingIsOffered) {
+  this->climate_.set_autoconf(false);
   ClimateTraits traits = this->climate_.get_traits();
-  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_COOL));
-  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_HEAT));
-  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_OFF));
+  EXPECT_TRUE(traits.get_supported_modes().empty());
+  EXPECT_TRUE(traits.get_supported_swing_modes().empty());
+  EXPECT_TRUE(traits.get_supported_presets().empty());
 }
 
-TEST_F(MideaiClimateTest, WithoutAutoconfTheCapabilitiesAreNotUsed) {
+// The boot as ESPHome runs it, with start_on_boot (the default): the hub holds it until the start-up is done, the
+// unit's capabilities arrive meanwhile, and only then is the climate entity set up. Its traits come from them.
+class MideaiClimateBootTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    this->hub_.set_uart_parent(&this->uart_);
+    this->climate_.set_parent(&this->hub_);
+  }
+
+  // Boots with `frames` from the unit, which answers nothing else; how long the hub held the boot
+  uint32_t boot_(std::initializer_list<const char *> frames) {
+    for (const char *hex : frames) {
+      std::vector<uint8_t> bytes = from_hex(hex);
+      this->uart_.rx.insert(this->uart_.rx.end(), bytes.begin(), bytes.end());
+    }
+    const uint32_t start = this->now_;
+    {
+      LoopBlockingGuard clock{nullptr, nullptr, this->now_};
+      this->hub_.setup();
+    }
+    for (;;) {
+      LoopBlockingGuard clock{nullptr, nullptr, this->now_};
+      if (this->hub_.can_proceed() || this->now_ - start > 60000)
+        break;
+      this->hub_.loop();
+      this->now_ += 10;
+    }
+    LoopBlockingGuard clock{nullptr, nullptr, this->now_};
+    this->climate_.setup();
+    return this->now_ - start;
+  }
+
+  size_t freeze_protections_() {
+    const auto &presets = this->climate_.get_traits().get_supported_custom_presets();
+    return std::count_if(presets.begin(), presets.end(),
+                         [](const char *p) { return std::strcmp(p, PRESET_FREEZE_PROTECTION) == 0; });
+  }
+
+  uint32_t now_{5000};
+  NiceMock<MockUARTComponent> uart_;
+  Mideai hub_;
+  MideaiClimate climate_;
+};
+
+// With no modes in the YAML, authors_first_dimstal_unit's capabilities give the modes, presets and swing modes it
+// reports, and freeze protection. A climate entity that heard of the capabilities only through the responses after
+// its setup missed them all and offered no mode at all.
+TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
+  this->boot_({CAPABILITIES, CAPABILITIES_2});
+  ASSERT_TRUE(this->hub_.capabilities_used());
+  const Capabilities &capabilities = this->hub_.link().capabilities();
+  ClimateTraits expected;
+  add_traits(expected, capabilities);
+  ClimateTraits traits = this->climate_.get_traits();
+  EXPECT_FALSE(expected.get_supported_modes().empty());
+  for (ClimateMode mode : expected.get_supported_modes())
+    EXPECT_TRUE(traits.supports_mode(mode)) << mode;
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_OFF));
+  // Not reported, so not offered
+  EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_FALSE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
+  EXPECT_EQ(traits.get_supported_swing_modes().empty(), expected.get_supported_swing_modes().empty());
+  EXPECT_EQ(traits.get_supported_presets().empty(), expected.get_supported_presets().empty());
+  EXPECT_FLOAT_EQ(traits.get_visual_min_temperature(), min_temperature(capabilities));
+  EXPECT_FLOAT_EQ(traits.get_visual_max_temperature(), max_temperature(capabilities));
+  ASSERT_TRUE(capabilities.freeze_protection);
+  EXPECT_EQ(this->freeze_protections_(), 1u);
+}
+
+// The modes listed in the YAML stay beside the ones reported.
+TEST_F(MideaiClimateBootTest, YamlModesStay) {
+  this->climate_.set_supported_modes({CLIMATE_MODE_FAN_ONLY});
+  this->boot_({CAPABILITIES, CAPABILITIES_2});
+  ClimateTraits traits = this->climate_.get_traits();
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_COOL));
+}
+
+// Freeze protection is added once, beside the presets from the YAML, even when the YAML lists it too.
+TEST_F(MideaiClimateBootTest, FreezeProtectionIsAddedOnce) {
+  this->climate_.set_supported_custom_presets({"OTHER", "FREEZE_PROTECTION"});
+  this->boot_({CAPABILITIES, CAPABILITIES_2});
+  EXPECT_EQ(this->freeze_protections_(), 1u);
+  EXPECT_EQ(this->climate_.get_traits().get_supported_custom_presets().size(), 2u);
+}
+
+// A unit whose capabilities do not list freeze protection does not get it.
+TEST_F(MideaiClimateBootTest, NoFreezeProtectionUnlessReported) {
+  this->climate_.set_supported_custom_presets({"OTHER"});
+  this->boot_({CAPABILITIES});
+  ASSERT_TRUE(this->hub_.capabilities_used());
+  ASSERT_FALSE(this->hub_.link().capabilities().freeze_protection);
+  EXPECT_EQ(this->freeze_protections_(), 0u);
+}
+
+// Without autoconf the capabilities are not used: only the YAML, and no freeze protection.
+TEST_F(MideaiClimateBootTest, WithoutAutoconfTheCapabilitiesAreNotUsed) {
   this->climate_.set_autoconf(false);
   this->climate_.set_supported_modes({CLIMATE_MODE_HEAT});
-  this->capabilities_();
-  EXPECT_FALSE(this->climate_.get_traits().supports_mode(CLIMATE_MODE_COOL));
+  this->boot_({CAPABILITIES, CAPABILITIES_2});
+  ClimateTraits traits = this->climate_.get_traits();
+  EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_COOL));
+  EXPECT_EQ(this->freeze_protections_(), 0u);
+}
+
+// A unit that does not send its capabilities in time: the boot goes on after the limit, and the entity offers
+// everything, as without start_on_boot.
+TEST_F(MideaiClimateBootTest, CapabilitiesNotKnownInTimeOfferEverything) {
+  this->hub_.set_num_attempts(10);
+  EXPECT_GE(this->boot_({}), Mideai::CAPABILITIES_WAIT_MS);
+  EXPECT_FALSE(this->hub_.capabilities_used());
+  ClimateTraits traits = this->climate_.get_traits();
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
+  EXPECT_EQ(this->freeze_protections_(), 1u);
 }
 
 // Climate calls
@@ -208,19 +350,6 @@ TEST_F(MideaiClimateTest, CustomFanModeAndPresetAreShown) {
   EXPECT_STREQ(this->climate_.get_custom_fan_mode().c_str(), FAN_MODE_TURBO);
   this->unit_sends_(hex_of(state_with(21, 0x80)).c_str());
   EXPECT_STREQ(this->climate_.get_custom_preset().c_str(), PRESET_FREEZE_PROTECTION);
-}
-
-// Freeze protection is added once, however often the capabilities come, beside the presets from the YAML.
-TEST_F(MideaiClimateTest, FreezeProtectionIsAddedOnce) {
-  this->climate_.set_autoconf(true);
-  this->climate_.set_supported_custom_presets({"OTHER"});
-  this->capabilities_();
-  this->capabilities_();
-  const auto &presets = this->climate_.get_traits().get_supported_custom_presets();
-  EXPECT_EQ(std::count_if(presets.begin(), presets.end(),
-                          [](const char *p) { return std::strcmp(p, PRESET_FREEZE_PROTECTION) == 0; }),
-            1);
-  EXPECT_EQ(presets.size(), 2u);
 }
 
 // Other responses do not touch the entity.

@@ -196,6 +196,16 @@ void add_traits(ClimateTraits &traits, const Capabilities &capabilities) {
     traits.add_supported_swing_mode(CLIMATE_SWING_BOTH);
 }
 
+void add_all_traits(ClimateTraits &traits) {
+  for (ClimateMode mode :
+       {CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT, CLIMATE_MODE_DRY, CLIMATE_MODE_FAN_ONLY})
+    traits.add_supported_mode(mode);
+  for (ClimatePreset preset : {CLIMATE_PRESET_ECO, CLIMATE_PRESET_BOOST, CLIMATE_PRESET_SLEEP})
+    traits.add_supported_preset(preset);
+  for (ClimateSwingMode swing : {CLIMATE_SWING_VERTICAL, CLIMATE_SWING_HORIZONTAL, CLIMATE_SWING_BOTH})
+    traits.add_supported_swing_mode(swing);
+}
+
 float min_temperature(const Capabilities &capabilities) {
   return std::min(
       {capabilities.cool_min_temperature, capabilities.auto_min_temperature, capabilities.heat_min_temperature});

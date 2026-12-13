@@ -445,12 +445,13 @@ dependency that points up, as D-021 needs.
 
 ## D-023: Entities a unit does not offer are hidden, decided at boot
 
-An entity can name what it needs from the unit's capabilities (`Mideai::add_entity_condition`). The hub then
-holds the boot (`can_proceed`) until the link's start-up is done, the capabilities included, and hides every
-entity whose condition fails (`EntityBase::set_internal`): Home Assistant never sees it. The boot waits at most
-`CAPABILITIES_WAIT_MS` (10 s); a silent unit ends the start-up sooner, as each request is given up after its
-attempts. Capabilities not known by then (no capabilities answer, the start-up not done in time, or
-`start_on_boot: false`, which also skips the wait) show every entity.
+An entity can name what it needs from the unit's capabilities (`Mideai::add_entity_condition`). With
+`start_on_boot` (the default) the hub holds the boot (`can_proceed`) until the link's start-up is done, the
+capabilities included, and hides every entity whose condition fails (`EntityBase::set_internal`): Home Assistant
+never sees it. The boot waits at most `CAPABILITIES_WAIT_MS` (10 s); a silent unit ends the start-up sooner, as each
+request is given up after its attempts. Capabilities not known by then (no capabilities answer, the start-up not
+done in time, or `start_on_boot: false`, which skips the wait) show every entity, each offering everything it can
+(`Mideai::capabilities_used` is false).
 
 - **Buttons** are shown only when the unit lists what they do: self clean (0x0039) and filter reset (a filter
   reminder, 0x0217). A button that does nothing is no use.
@@ -460,6 +461,10 @@ attempts. Capabilities not known by then (no capabilities answer, the start-up n
   and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng), and wind
   on me and off me (0x0032, 0x0033; the link asks for them only where offered). Only
   where we are confident: the rest stays, data shown too often being better than data missing.
+- **The climate entity** (`autoconf`) adds the modes, presets and swing modes the unit reports, and freeze
+  protection, to the YAML's, read from the hub once its decision is made: the entity is set up only after the
+  hub's `can_proceed`, so the capabilities have come and gone by then, and a callback would miss them (it did:
+  units offered no mode at all). Not known, it offers every mode, preset and swing mode the protocol can send.
 
 **Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at
 worst. ESPHome tells Home Assistant which entities there are once, when it connects, and an entity can only be
@@ -467,11 +472,12 @@ hidden before that: `set_internal` documents that it must be decided during setu
 with `can_proceed()` for an answer from a device handshake. Remembering the capabilities in flash would avoid
 the wait but show a change only after the next reboot. Units are known to have features they do not list
 (TODO.md: self clean on authors_comfee_unit), so a sensor is hidden only on the unit's own word. `start_on_boot:
-false` is for developers, who want to see everything.
+false` is for developers only, who want to see everything.
 
 **What it costs:** Wi-Fi, and with it the API, starts a few seconds later, the length of the start-up (about
 2 to 3 s on our units, at most 10 s). Entities are decided once per boot: a unit that sends its capabilities
-too late shows every entity until the next boot, and the log says so (`Capabilities not known`). The ids the
+too late shows every entity, and every climate mode, until the next boot, and the log says so (`Capabilities not
+known`). The ids the
 unit reported take 98 bytes of RAM (up to 48 ids; more are not kept, and their entities stay).
 
 ## D-024: We support every device that speaks the Midea protocol, and aim for all its features

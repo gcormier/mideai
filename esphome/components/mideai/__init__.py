@@ -60,7 +60,8 @@ CONFIG_SCHEMA = (
             ),
             # Log every frame sent and received as hex
             cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
-            # false: only listen after boot, and send nothing until mideai.start
+            # false, for developers only: only listen after boot, and send nothing until mideai.start. The
+            # capabilities are not known at boot, so every entity and climate mode is shown (D-023)
             cv.Optional(CONF_START_ON_BOOT, default=True): cv.boolean,
         }
     )

@@ -64,17 +64,15 @@ bool Mideai::can_proceed() {
   if (this->entities_decided_)
     return true;
   const uint32_t waited = App.get_loop_component_start_time() - this->setup_at_;
-  if (this->start_on_boot_ && !this->entity_conditions_.empty() && !this->link_.started() &&
-      waited < CAPABILITIES_WAIT_MS)
+  if (this->start_on_boot_ && !this->link_.started() && waited < CAPABILITIES_WAIT_MS)
     return false;
   this->entities_decided_ = true;
   const mideai_protocol::Capabilities &capabilities = this->link_.capabilities();
-  const bool known = this->link_.started() && capabilities.reported_count != 0;
-  if (this->entity_conditions_.empty()) {
-    // Nothing to decide
-  } else if (!known) {
-    ESP_LOGI(TAG, "Capabilities not known: every entity shown");
-  } else {
+  this->capabilities_used_ = this->link_.started() && capabilities.reported_count != 0;
+  if (!this->capabilities_used_) {
+    ESP_LOGI(TAG, "Capabilities not known%s: every entity shown, with everything",
+             this->start_on_boot_ ? "" : " (start_on_boot: false)");
+  } else if (!this->entity_conditions_.empty()) {
     for (auto &[entity, supported] : this->entity_conditions_) {
       if (supported(capabilities))
         continue;
