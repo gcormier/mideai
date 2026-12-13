@@ -83,8 +83,6 @@ tests first, and its tests fail until it is implemented (D-020).
 
 - Investigate PortaSplit support.
 
-- Investigate 16 vs 17 degrees. `midea` only could do 17, but the unit can do 16.
-
 - Investigate error codes: is that new, or just wasn't surfaced before?
 
 - Stretch goal: Make Wi-Fi display and Wi-Fi display behavior available as entity.
