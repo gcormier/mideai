@@ -37,7 +37,8 @@ SOFTWARE.
 ## midea-lan
 
 https://github.com/wuwentao/midea-lan, used in `tests/components/mideai_protocol/midea_lan_*.cpp` and
-`midea_lan_helpers.h`.
+`midea_lan_helpers.h`. The same license text covers midea_ac_lan
+(https://github.com/wuwentao/midea_ac_lan), used in `midea_ac_lan_*.cpp`.
 
 ```
 MIT License

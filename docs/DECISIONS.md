@@ -136,7 +136,7 @@ or removed on its own:
 | `midea-lan` (`wuwentao/midea-lan`), which continues `midea-local` | `midea_lan` | MIT |
 | `node-mideahvac` (`reneklootwijk/node-mideahvac`) | `node_mideahvac` | MIT |
 | `midea-local` (`chemelli74/midea-local`), planned: only its filter reset tests, the rest is in midea-lan (compared at `1a3b82b`) | `midea_local` | MIT |
-| `midea_ac_lan` (`wuwentao/midea_ac_lan`), planned | `midea_ac_lan` | MIT |
+| `midea_ac_lan` (`wuwentao/midea_ac_lan`) | `midea_ac_lan` | MIT |
 | Traces shared by the community: in issues and pull requests, or in their own analyses | `community_traces` | per trace, see below |
 | Logs captured by the maintainer | `own_captures` | same as this repository |
 

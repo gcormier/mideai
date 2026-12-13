@@ -197,7 +197,8 @@ This component stands on years of reverse engineering by other people. Thank you
 - **[ESPHome](https://esphome.io)** and its maintainers, for the framework and the test and lint tooling we reuse.
 - [smlight](https://smlight.tech/) for their amazing SLWF-01 dongle that got me hooked on all this.
 
-Planned test source, to be thanked once used: [midea_ac_lan](https://github.com/wuwentao/midea_ac_lan).
+[midea_ac_lan](https://github.com/wuwentao/midea_ac_lan), Wentao Wu's Home Assistant integration on midea-lan,
+is the source of real group 5 frames from two units, thanked here with midea-lan.
 [midea-local](https://github.com/chemelli74/midea-local), thanked above with midea-lan, was read for the frame
 header (C-17); its own tests are not ported yet.
 

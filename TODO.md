@@ -4,7 +4,6 @@
 
 ## Tests
 
-- Port the real frames from midea_ac_lan (group 5 diagnostics, follow me in the state response).
 - Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
   device layer.
   
