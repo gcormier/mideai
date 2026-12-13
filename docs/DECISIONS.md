@@ -474,5 +474,7 @@ feature is listed in `TODO.md` as open, and a unit that has it is welcome to sen
 **Why:** the protocol is shared, but units differ in what they offer and how they answer, and no one has every
 model. Aiming at all of them, and asking owners for traces, is how the coverage grows without guessing.
 
-**What it costs:** features we cannot verify wait, and some are missing for a while on some units. That is
-better than a guess that sends a wrong command to a real aircon.
+**What it costs:** we implement a feature as early as we can. Documentation from other projects or from
+Midea's own code is enough to start, and we say in the code and in `TODO.md` what is only documented and not
+yet seen on a unit. Without documentation or traces it is not always possible: a feature nobody has described
+waits for frames from a unit that has it, and is missing on that unit until then.
