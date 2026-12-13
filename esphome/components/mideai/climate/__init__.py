@@ -36,8 +36,10 @@ ALLOWED_CLIMATE_PRESETS = {k: CLIMATE_PRESETS[k] for k in ("ECO", "BOOST", "SLEE
 ALLOWED_CLIMATE_SWING_MODES = {
     k: CLIMATE_SWING_MODES[k] for k in ("BOTH", "VERTICAL", "HORIZONTAL")
 }
-CUSTOM_FAN_MODES = ("SILENT", "TURBO")
-CUSTOM_PRESETS = ("FREEZE_PROTECTION",)
+# The YAML's names, upper case as every ESPHome option, and the names Home Assistant gets, written as it writes its
+# own modes ("Low"), in the order its pickers show them; as in climate_mapping.cpp
+CUSTOM_FAN_MODES = {"SILENT": "Silent", "TURBO": "Turbo"}
+CUSTOM_PRESETS = {"FREEZE_PROTECTION": "Freeze protection"}
 
 CONFIG_SCHEMA = (
     climate.climate_schema(MideaiClimate)
@@ -85,5 +87,11 @@ async def to_code(config):
     if CONF_EXTERNAL_SENSOR in config:
         external_sensor = await cg.get_variable(config[CONF_EXTERNAL_SENSOR])
         cg.add(var.set_external_sensor(external_sensor))
-    climate.set_custom_presets(var, config.get(CONF_CUSTOM_PRESETS, []))
-    climate.set_custom_fan_modes(var, config.get(CONF_CUSTOM_FAN_MODES, []))
+    presets = config.get(CONF_CUSTOM_PRESETS, [])
+    climate.set_custom_presets(
+        var, [name for key, name in CUSTOM_PRESETS.items() if key in presets]
+    )
+    fan_modes = config.get(CONF_CUSTOM_FAN_MODES, [])
+    climate.set_custom_fan_modes(
+        var, [name for key, name in CUSTOM_FAN_MODES.items() if key in fan_modes]
+    )

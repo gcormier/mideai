@@ -56,6 +56,14 @@ TEST(ClimateMappingTest, SmartDryIsDryAndUnknownIsOff) {
   EXPECT_EQ(to_climate_mode(state), CLIMATE_MODE_OFF);
 }
 
+// Custom modes are named as Home Assistant writes its own ("Low", "High"), so they look alike in its pickers. The
+// YAML writes them upper case (SILENT, TURBO, FREEZE_PROTECTION), as every ESPHome option.
+TEST(ClimateMappingTest, CustomModeNames) {
+  EXPECT_STREQ(FAN_MODE_SILENT, "Silent");
+  EXPECT_STREQ(FAN_MODE_TURBO, "Turbo");
+  EXPECT_STREQ(PRESET_FREEZE_PROTECTION, "Freeze protection");
+}
+
 TEST(ClimateMappingTest, FanSpeedsByRange) {
   const struct {
     uint8_t speed;

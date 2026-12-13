@@ -11,9 +11,9 @@ using mideai_protocol::Capabilities;
 using mideai_protocol::SetStateCommand;
 using mideai_protocol::State;
 
-const char *const FAN_MODE_SILENT = "SILENT";
-const char *const FAN_MODE_TURBO = "TURBO";
-const char *const PRESET_FREEZE_PROTECTION = "FREEZE_PROTECTION";
+const char *const FAN_MODE_SILENT = "Silent";
+const char *const FAN_MODE_TURBO = "Turbo";
+const char *const PRESET_FREEZE_PROTECTION = "Freeze protection";
 
 ClimateMode to_climate_mode(const State &state) {
   if (!state.power_on)

@@ -36,7 +36,8 @@ static constexpr uint8_t SWING_VERTICAL = 0x0C;
 static constexpr uint8_t SWING_HORIZONTAL = 0x03;
 static constexpr uint8_t SWING_BOTH = 0x0F;
 
-// midea's custom fan modes and preset
+// The custom fan modes and preset, named as Home Assistant writes its own modes ("Low"), so they look alike in its
+// pickers. The YAML writes them upper case (__init__.py).
 extern const char *const FAN_MODE_SILENT;
 extern const char *const FAN_MODE_TURBO;
 extern const char *const PRESET_FREEZE_PROTECTION;
