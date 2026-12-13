@@ -1,5 +1,7 @@
 # mideai
 
+> **Current state:** alpha, testing possible, contact author first. Is running on the authors aircon fine. First draft of protocol layer is complete, with 400+ tests. The device layer, the climate entity, the sensors, binary sensors and buttons pass their tests, with 100% line and branch coverage (D-019, D-020). No promises of a stable API yet.
+
 AI-built, feature-complete, native ESPhome component to drive Midea-built aircons, built and tested against hundreds of traces.
 
 An alternative to ESPHome's `midea` component that does not depend on external libraries. It keeps every feature of
@@ -138,8 +140,6 @@ unit is not in [docs/devices.md](docs/devices.md) yet, [docs/CAPTURING.md](docs/
 frames from boot and send them in an issue.
 
 ## Development
-
-Current state: alpha, testing possible, contact author first. Is running on the authors aircon fine. First draft of protocol layer is complete, with 400+ tests. The device layer, the climate entity, the sensors, binary sensors and buttons pass their tests, with 100% line and branch coverage (D-019, D-020). No promises of a stable API yet. 
 
 Needs `git` and [`uv`](https://docs.astral.sh/uv/).
 
