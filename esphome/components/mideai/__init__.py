@@ -5,6 +5,7 @@ from esphome.components import (
     mideai_binary_sensors,
     mideai_buttons,
     mideai_sensors,
+    mideai_switches,
     uart,
 )
 import esphome.config_validation as cv
@@ -28,6 +29,8 @@ AUTO_LOAD = [
     "mideai_binary_sensors",
     "button",
     "mideai_buttons",
+    "switch",
+    "mideai_switches",
 ]
 
 CONF_FRAME_GAP = "frame_gap"
@@ -71,6 +74,8 @@ CONFIG_SCHEMA = (
     .extend(mideai_binary_sensors.HUB_SCHEMA)
     # Every button, created here (mideai_buttons)
     .extend(mideai_buttons.HUB_SCHEMA)
+    # Every switch, created here (mideai_switches), and supported_switches
+    .extend(mideai_switches.HUB_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA)
     .extend(uart.UART_DEVICE_SCHEMA)
 )
@@ -97,6 +102,9 @@ async def to_code(config):
     await mideai_sensors.to_code_for_hub(var, config)
     await mideai_binary_sensors.to_code_for_hub(var, config)
     await mideai_buttons.to_code_for_hub(var, config)
+    await mideai_switches.to_code_for_hub(
+        var, config, config[mideai_binary_sensors.CONF_BINARY_SENSORS]
+    )
 
 
 def _raw_action_schema():

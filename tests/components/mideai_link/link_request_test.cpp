@@ -164,4 +164,58 @@ TEST_P(LinkRequestTest, RestartKeepsOnlyQueuedSetStates) {
   EXPECT_FLOAT_EQ(link.set_state_base().target_temperature, 18.0f);
 }
 
+// The display toggle needs the unit's state, as it only flips the display.
+TEST_P(LinkRequestTest, DisplayNeedsTheState) {
+  Link &link = this->get_link_();
+  EXPECT_FALSE(link.request_display(false));
+  EXPECT_FALSE(link.request_display(true));
+}
+
+// Toggles on their way count until done; a restart drops the one that was waiting and keeps the queued ones, as
+// for set state.
+TEST_P(LinkRequestTest, RestartKeepsOnlyQueuedToggles) {
+  ASSERT_NO_FATAL_FAILURE(this->started_());
+  Link &link = this->get_link_();
+  const bool on = link.state().display_on;
+  this->unit_answers_([](const std::vector<uint8_t> &) { return std::nullopt; });
+  // Until the toggle is on the wire, waiting for its answer
+  auto until_busy = [&](bool busy) {
+    for (int i = 0; i < 300 && link.busy() != busy; i++)
+      this->run_until_(this->now_ - this->t0_ + 10);
+    ASSERT_EQ(link.busy(), busy);
+  };
+  ASSERT_NO_FATAL_FAILURE(until_busy(false));
+  ASSERT_TRUE(link.request_display(!on));
+  ASSERT_TRUE(link.request_display(!on));  // already on its way: nothing more
+  ASSERT_NO_FATAL_FAILURE(until_busy(true));
+  ASSERT_TRUE(link.request_display(on));
+  EXPECT_EQ(link.display_on_expected(), on);
+  link.start(this->now_);
+  EXPECT_EQ(link.display_on_expected(), !on);  // the queued one is still on its way
+  ASSERT_NO_FATAL_FAILURE(until_busy(true));
+  link.start(this->now_);
+  EXPECT_EQ(link.display_on_expected(), on);  // dropped while it waited
+}
+
+// Once the toggle is done, answered or given up, the unit's state is what counts again.
+TEST_P(LinkRequestTest, ToggleDoneCountsNoMore) {
+  ASSERT_NO_FATAL_FAILURE(this->started_());
+  Link &link = this->get_link_();
+  const bool on = link.state().display_on;
+  ASSERT_TRUE(link.request_display(!on));
+  EXPECT_EQ(link.display_on_expected(), !on);
+  this->run_until_(this->now_ - this->t0_ + 5000);
+  EXPECT_EQ(link.display_on_expected(), link.state().display_on);
+}
+
+TEST_P(LinkRequestTest, ToggleQueueFull) {
+  ASSERT_NO_FATAL_FAILURE(this->started_());
+  Link &link = this->get_link_();
+  const bool on = link.state().display_on;
+  while (link.request(this->group_(1))) {
+  }
+  EXPECT_FALSE(link.request_display(!on));
+  EXPECT_EQ(link.display_on_expected(), on);
+}
+
 }  // namespace esphome::mideai_link::testing

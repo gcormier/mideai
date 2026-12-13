@@ -15,6 +15,12 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
+- The display switch with the unit off: check on a unit what the display toggle does then, and what the state
+  reports for the display (ported from maiksprenger/mideai#2, run on a Senville unit with the unit on).
+
+- `supported_switches` lets an owner show a switch the unit does not list. Buttons may need the same, if self
+  clean turns out to work on a unit that does not list it (authors_comfee_unit, below).
+
 - The properties query asks for every property an entity needs in one frame. midea-lan PR #111 saw units reset
   or answer empty with 12 ids or more: cap a query at 11 and split the rest.
 

@@ -359,7 +359,7 @@ compile time).
 
 **What is measured:** each component with its own tests. The hub's run (`mideai`) also measures the climate
 platform (`mideai/climate/`), the sensors (`mideai_sensors/`), the binary sensors (`mideai_binary_sensors/`) and
-the buttons (`mideai_buttons/`), whose tests run with it (`MEASURED` in
+the buttons (`mideai_buttons/`) and the switches (`mideai_switches/`), whose tests run with it (`MEASURED` in
 `script/coverage.py`).
 
 
@@ -400,8 +400,8 @@ data in a frame of type 0x63, as the original module (C-16, C-17) and midea-uart
 
 ## D-021: Every sensor, created by the hub; dead groups are dropped
 
-`mideai:` creates every sensor, binary sensor and button itself (`mideai_sensors`, `mideai_binary_sensors`,
-`mideai_buttons`); there is no `sensor: platform: mideai` or the like, and no key for them in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
+`mideai:` creates every sensor, binary sensor, button and switch itself (`mideai_sensors`, `mideai_binary_sensors`,
+`mideai_buttons`, `mideai_switches`); there is no `sensor: platform: mideai` or the like, and no key for them in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
 rename, enable and disable them there. Every group a sensor needs is polled every 30 s. A group the unit leaves
 unanswered `dead_group_polls` (3) polls in a row, each with every attempt, is not asked for again until the next
 start, and the shell logs it once.
@@ -459,6 +459,11 @@ done in time, or `start_on_boot: false`, which skips the wait) show every entity
 
 - **Buttons** are shown only when the unit lists what they do: self clean (0x0039) and filter reset (a filter
   reminder, 0x0217). A button that does nothing is no use.
+- **Switches** are shown only when the unit lists what they do: the display (display control, 0x0224) and the
+  purifier (the ioniser, 0x021E). Units have switches they do not list (authors_first_dimstal_unit switches its
+  display, C-26, without 0x0224), so the hub's `supported_switches` shows the ones it lists whatever the unit
+  reports: the owner knows better. While a switch is shown, the binary sensor of the same flag is hidden, as the
+  switch shows the same; with the capabilities not known, both are.
 - **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
   says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
   setpoint (0x021F as 0), the self clean binary sensor (0x0039), the purifier (0x021E, as msmart-ng's purifier)

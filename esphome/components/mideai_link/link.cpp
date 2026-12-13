@@ -27,11 +27,16 @@ void Link::start(uint32_t now) {
   this->follow_me_confirmed_ = false;
   this->follow_me_sent_value_ = SetFollowMeTemperatureCommand::NO_TEMPERATURE;
   this->follow_me_due_ = false;
-  // The request that was waiting is dropped, and finish_ never counts it: only the queued set states are still
-  // on their way. Else a restart during a set state would leave set_state_base on it for good.
+  // The request that was waiting is dropped, and finish_ never counts it: only the queued set states and display
+  // toggles are still on their way. Else a restart during one would leave set_state_base on it, or the display
+  // flipped, for good.
   this->set_states_pending_ = 0;
-  for (size_t i = 0; i < this->queue_count_; i++)
-    this->set_states_pending_ += this->queue_[(this->queue_head_ + i) % REQUEST_QUEUE_SIZE].set_state;
+  this->display_toggles_pending_ = 0;
+  for (size_t i = 0; i < this->queue_count_; i++) {
+    const Tracked tracked = this->queue_[(this->queue_head_ + i) % REQUEST_QUEUE_SIZE].tracked;
+    this->set_states_pending_ += tracked == Tracked::TRACKED_SET_STATE;
+    this->display_toggles_pending_ += tracked == Tracked::TRACKED_DISPLAY_TOGGLE;
+  }
   this->reader_.reset();
   this->loop(now);
 }
@@ -182,9 +187,11 @@ void Link::write_(const uint8_t *data, size_t length, uint32_t now) {
 
 void Link::finish_(RequestResult result, uint32_t reply_ms) {
   this->waiting_ = false;
-  // Only request_set_state counts them, and each is finished once
-  if (this->current_.set_state)
+  // Only request_set_state and request_display count them, and each is finished once
+  if (this->current_.tracked == Tracked::TRACKED_SET_STATE)
     this->set_states_pending_--;
+  if (this->current_.tracked == Tracked::TRACKED_DISPLAY_TOGGLE)
+    this->display_toggles_pending_--;
   if (this->current_.purpose == Purpose::PURPOSE_START_UP) {
     switch (this->step_) {
       case Step::STEP_CAPABILITIES:
@@ -300,9 +307,11 @@ NetworkStatusCommand Link::network_status_(bool answer) const {
   return status;
 }
 
-bool Link::request(const Frame &frame, bool expects_answer) { return this->enqueue_(frame, expects_answer, false); }
+bool Link::request(const Frame &frame, bool expects_answer) {
+  return this->enqueue_(frame, expects_answer, Tracked::TRACKED_NONE);
+}
 
-bool Link::enqueue_(const Frame &frame, bool expects_answer, bool set_state) {
+bool Link::enqueue_(const Frame &frame, bool expects_answer, Tracked tracked) {
   if (this->queue_count_ == REQUEST_QUEUE_SIZE)
     return false;
   Request &request = this->queue_[(this->queue_head_ + this->queue_count_) % REQUEST_QUEUE_SIZE];
@@ -311,7 +320,7 @@ bool Link::enqueue_(const Frame &frame, bool expects_answer, bool set_state) {
   request.purpose = Purpose::PURPOSE_USER;
   request.group = 0;
   request.properties = false;
-  request.set_state = set_state;
+  request.tracked = tracked;
   this->queue_count_++;
   return true;
 }
@@ -358,7 +367,7 @@ bool Link::request_set_state(const SetStateCommand &command) {
   const bool follow_me = this->follow_me_wanted();
   if (follow_me)
     sent.follow_me = true;
-  if (!this->enqueue_(sent.to_frame(this->next_message_id()), true, true))
+  if (!this->enqueue_(sent.to_frame(this->next_message_id()), true, Tracked::TRACKED_SET_STATE))
     return false;
   this->pending_set_state_ = sent;
   this->set_states_pending_++;
@@ -377,6 +386,20 @@ SetStateCommand Link::set_state_base() const {
   base.filter_reset = false;
   return base;
 }
+
+bool Link::request_display(bool on) {
+  if (!this->state_known_)
+    return false;
+  if (this->display_on_expected() == on)
+    return true;
+  if (!this->enqueue_(mideai_protocol::ToggleDisplayCommand{}.to_frame(this->next_message_id()), true,
+                      Tracked::TRACKED_DISPLAY_TOGGLE))
+    return false;
+  this->display_toggles_pending_++;
+  return true;
+}
+
+bool Link::display_on_expected() const { return this->state_.display_on != (this->display_toggles_pending_ % 2 == 1); }
 
 void Link::set_follow_me(bool enabled) {
   const bool was_wanted = this->follow_me_wanted();

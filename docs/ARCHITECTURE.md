@@ -15,7 +15,7 @@ shell), D-006 (`midea` and the YAML) and D-022 (how the layers are checked).
           |
   4. Configuration     Python: schema, validation, code generation
           |
-  3. Entities          climate entity, sensors, binary sensors, buttons
+  3. Entities          climate entity, sensors, binary sensors, buttons, switches
           |
   2. Device            shell: UART, loop clock, logging (mideai)
                        core: frame reading, request sequence, timing (mideai_link)
@@ -102,7 +102,7 @@ clock (`LoopBlockingGuard`), as ESPHome's ld2450 tests do. Line and branch cover
 
 **What it is:** what the user sees in Home Assistant. Maps `State` and `Capabilities` to the ESPHome
 climate entity (modes, fan modes, swing modes, presets, custom presets and fan modes), to sensors, binary
-sensors and buttons. Turns user requests into commands for the device layer. Follow me is not an action but
+sensors, buttons and switches. Turns user requests into commands for the device layer. Follow me is not an action but
 the climate entity's `external_sensor`: the entity hands its temperature to the hub. The only actions are the
 hub's raw ones (`mideai.raw_frame`, `mideai.raw_query`) and `mideai.start`.
 
@@ -151,16 +151,24 @@ Each button is shown only when the capabilities offer it (`button_supported`): t
 the start-up is done and hides the others (D-023). The sensors and binary sensors that a capability speaks for
 (`sensor_offered`, `binary_sensor_offered` in their mappings) are hidden the same way, but only when the unit
 says it lacks them.
+
+The switches are made the same way: `mideai_switches` makes one per flag that can be set, and each shows the
+unit's state as a binary sensor would. Display: the hub sends the display toggle (C-26), which only flips the
+display, so the link counts the toggles on their way (`Link::request_display`, `display_on_expected`) and sends
+one only when the display will not be as asked once they are done. Purifier: the hub sends set state built on
+`Link::set_state_base`, with byte 9, 0x20. Each switch is shown only when the capabilities offer it
+(`switch_supported`), or always when the hub's `supported_switches` lists it; while it is shown, the binary
+sensor of the same flag is hidden (D-023).
 Tests with the shell's, in `tests/components/mideai/`, since the hub loads them.
 
 ## 4. Configuration layer
 
 **What it is:** the Python side: the YAML schema, validation, and the code generation that creates and wires
 up the C++ objects. A `mideai:` hub holds the UART and the device options and creates the sensors, binary
-sensors and buttons; the climate entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
+sensors, buttons and switches; the climate entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
 
 Here one dependency runs the other way: the shell's `mideai/__init__.py` imports `mideai_sensors`,
-`mideai_binary_sensors` and `mideai_buttons`, so the hub's schema can hold their options and its `to_code` can
+`mideai_binary_sensors`, `mideai_buttons` and `mideai_switches`, so the hub's schema can hold their options and its `to_code` can
 create them (D-021). This is how ESPHome creates a hub's child entities, and it stays in Python: it decides what
 gets built, not what the C++ uses. The shell's C++ knows none of the entities: they register with
 `add_on_response_callback` and ask for the data they need with `add_poll_group` and `add_poll_property`.
@@ -178,6 +186,7 @@ esphome/components/
   mideai_sensors/       3. and 4. Sensors, created by the hub
   mideai_binary_sensors/ 3. and 4. Binary sensors, created by the hub
   mideai_buttons/       3. and 4. Buttons, created by the hub
+  mideai_switches/      3. and 4. Switches, created by the hub
 tests/components/
   mideai_protocol/      protocol unit tests
   mideai_link/          device core unit tests

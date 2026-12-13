@@ -159,6 +159,14 @@ class Link {
   // keeps it: a mode change and then a target, sent at once, would otherwise switch the unit back off (midea-lan, from
   // midea-local#495). Never with a beep or a filter reset, which are for one set state only.
   SetStateCommand set_state_base() const;
+  // Switches the display on or off with the display toggle (C-26), which only flips it: sent only when the display
+  // will not be so once the toggles on their way are answered (display_on_expected), so a toggle never goes the wrong
+  // way. False when the unit's state is not known yet, as the toggle needs it, or the queue is full; true when the
+  // toggle was queued or none is needed.
+  bool request_display(bool on);
+  // Whether the display is on once the toggles queued or waiting for their answer are done: the unit's state, flipped
+  // once for each. The unit answers a toggle with its state, which has it.
+  bool display_on_expected() const;
 
   // What the network status says, from the next one sent on.
   void set_network_status(const NetworkStatusCommand &status);
@@ -194,6 +202,12 @@ class Link {
     STEP_CAPABILITIES_2,
     STEP_DONE,
   };
+  // A user request whose effect on the state is counted until it is done
+  enum class Tracked : uint8_t {
+    TRACKED_NONE,
+    TRACKED_SET_STATE,       // request_set_state
+    TRACKED_DISPLAY_TOGGLE,  // request_display
+  };
   struct Request {
     Frame frame{};
     bool expects_answer{true};
@@ -202,8 +216,8 @@ class Link {
     uint8_t group{0};
     // The properties poll
     bool properties{false};
-    // Set state queued with request_set_state
-    bool set_state{false};
+    // What it counts in until done: set_states_pending_ or display_toggles_pending_
+    Tracked tracked{Tracked::TRACKED_NONE};
   };
 
   // The next request due, if any: the user's first, then the start-up, then polling.
@@ -224,7 +238,7 @@ class Link {
   // The follow me request due, if any (C-22).
   bool next_follow_me_request_(uint32_t now, Request &request);
   void follow_me_changed_(bool was_wanted);
-  bool enqueue_(const Frame &frame, bool expects_answer, bool set_state);
+  bool enqueue_(const Frame &frame, bool expects_answer, Tracked tracked);
   // The properties to poll: those of the config the unit's capabilities offer
   mideai_protocol::GetPropertiesCommand properties_to_poll_() const;
 
@@ -271,6 +285,8 @@ class Link {
   // The last set state queued with request_set_state, and how many of them wait for their answer
   SetStateCommand pending_set_state_{};
   uint8_t set_states_pending_{0};
+  // Display toggles queued with request_display or waiting for their answer
+  uint8_t display_toggles_pending_{0};
   // The unit sends its outdoor unit report (0xA5): its power wins over group 4's, which some units report as 0
   // (midea-lan, a Q1A in its issue 318). Group 1 with the compressor stopped sets it to 0.
   bool outdoor_unit_power_seen_{false};

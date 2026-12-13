@@ -188,7 +188,7 @@ def test_allowed(tmp_path: Path, file: str, text: str) -> None:
         ),
         (SENSOR_MAPPING, 'ESP_LOGW(TAG, "x");\n', "logging"),
         # A file outside every layer
-        ("mideai_switches/switch.cpp", "\n", "belongs to no layer"),
+        ("mideai_fans/fan.cpp", "\n", "belongs to no layer"),
         ("mideai/fan/fan.h", "\n", "belongs to no layer"),
     ],
 )

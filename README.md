@@ -57,11 +57,11 @@ On or off: the flags the unit reports that the climate entity does not show alre
 | ------------- | ---- |
 | `error` | The unit reports an error (the error code is not 0) |
 | `filter_alert`, `fresh_filter_alert` | The filter, or the fresh air filter, needs cleaning |
-| `display` | The unit's display is lit |
+| `display` | The unit's display is lit; hidden while the `display` switch is shown |
 | `follow_me` | The unit uses the temperature it is sent (follow me) |
 | `fahrenheit` | The unit's display shows Fahrenheit |
 | `aux_heat`, `aux_heat_only` | Electric auxiliary heat is on, or heats alone |
-| `purifier` | The purifier (ioniser) is on |
+| `purifier` | The purifier (ioniser) is on; hidden while the `purifier` switch is shown |
 | `power_saving`, `natural_wind`, `comfort_mode` | These functions are on, on units that have them |
 | `dry_clean` | The unit's dry flag (byte 9, bit 2), meaning not checked yet |
 | `compressor_running` | The compressor runs (its frequency is not 0) |
@@ -80,10 +80,29 @@ On or off: the flags the unit reports that the climate entity does not show alre
 A button is shown only on units whose capabilities offer it: self clean (capability 0x0039) and a filter reminder
 (0x0217).
 
+### Switches
+
+| Switch | What |
+| ------ | ---- |
+| `display` | The front display, switched with the display toggle |
+| `purifier` | The purifier (ioniser) |
+
+A switch shows what the unit reports, and moves once the unit has taken the change. It is shown only on units whose
+capabilities offer it: display control (0x0224) and an ioniser (0x021E). While it is shown, the binary sensor of
+the same name is hidden, as the switch shows the same.
+
+Some units have a switch they do not list: the display toggle works on units that do not report display control.
+If yours does, list it, and it is shown whatever the unit reports:
+
+```yaml
+mideai:
+  supported_switches: [display]
+```
+
 ### Entities the unit does not offer
 
 To know what a unit offers, `mideai` waits at boot until it has sent its capabilities, a few seconds and at most
-10, before Wi-Fi starts. Then it hides the buttons the unit does not list, and the sensors it says it lacks:
+10, before Wi-Fi starts. Then it hides the buttons and switches the unit does not list, and the sensors it says it lacks:
 
 | Hidden | When the unit's capabilities say |
 | ------ | -------------------------------- |
@@ -128,7 +147,7 @@ logger:
 
 external_components:
   - source: github://maiksprenger/mideai@main
-    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons]
+    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons, mideai_switches]
 
 uart:
   id: ac_uart
@@ -153,7 +172,7 @@ climate:
     beeper: false
 ```
 
-Every sensor, binary sensor and button in the tables above is created by the `mideai:` block with no further YAML,
+Every sensor, binary sensor, button and switch in the tables above is created by the `mideai:` block with no further YAML,
 and the technical ones start disabled in Home Assistant. The climate entity offers the modes, presets and swing modes the unit
 reports at boot (`autoconf`, on by default), and fan only and sleep, which every unit has: nothing to list.
 `supported_modes`, `supported_presets` and `supported_swing_modes` are there only for a unit that does not report

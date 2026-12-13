@@ -171,6 +171,34 @@ bool Mideai::start_self_clean() {
   return true;
 }
 
+bool Mideai::set_display(bool on) {
+  if (!this->link_.state_known()) {
+    ESP_LOGW(TAG, "Display not switched: the unit's state is not known yet");
+    return false;
+  }
+  if (!this->link_.request_display(on)) {
+    ESP_LOGW(TAG, "Display not switched: the request queue is full");
+    return false;
+  }
+  return true;
+}
+
+bool Mideai::set_purifier(bool on) {
+  if (!this->link_.state_known()) {
+    ESP_LOGW(TAG, "Purifier not switched: the unit's state is not known yet");
+    return false;
+  }
+  mideai_protocol::SetStateCommand command = this->link_.set_state_base();
+  if (command.purifier == on)
+    return true;
+  command.purifier = on;
+  if (!this->set_state(command)) {
+    ESP_LOGW(TAG, "Purifier not switched: the request queue is full");
+    return false;
+  }
+  return true;
+}
+
 bool Mideai::reset_filter() {
   if (!this->link_.capabilities().filter_reminder()) {
     ESP_LOGW(TAG, "Filter not reset: the unit does not list a filter reminder in its capabilities, or they are not "
