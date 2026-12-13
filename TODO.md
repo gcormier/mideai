@@ -16,6 +16,8 @@ tests first, and its tests fail until it is implemented (D-020).
 
 - Check the contributing standards again: https://developers.esphome.io/contributing/code/
 
+- Review the layer abstractions, and make sure they are enforced via linting.
+
 - The climate entity offers fan only and sleep only when the YAML lists them: the capabilities have no entry
   for either. Every unit has fan only (midea's users list it); find out whether sleep can be told from the
   capabilities, else offer it always (D-006: midea is a floor).
