@@ -98,7 +98,7 @@ logger:
 
 external_components:
   - source: github://maiksprenger/mideai@main
-    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors]
+    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons]
 
 uart:
   id: ac_uart
@@ -126,16 +126,16 @@ climate:
     supported_swing_modes: [VERTICAL, HORIZONTAL, BOTH]
 ```
 
-Every sensor and binary sensor in the tables above is created by the `mideai:` block with no further YAML, and the
-technical ones start disabled in Home Assistant. The modes, presets and swing modes the unit reports are added to the
+Every sensor, binary sensor and button in the tables above is created by the `mideai:` block with no further YAML,
+and the technical ones start disabled in Home Assistant. The modes, presets and swing modes the unit reports are added to the
 ones you list (`autoconf`, on by default), so the lists can be left out.
 
 The pins are those of the SLWF-01 Pro v2.1. With another ESP8266 or an ESP32 board, use the pins your unit is wired to.
 
 To follow a branch or a release instead of `main`, change `@main` to `@<branch>` or `@<tag>`. While this is alpha,
-pinning a commit (`@<commit>`) keeps a later change from surprising you. If something is off, set
-`log_frames: true` under `mideai:` and open an issue with the log. [docs/UART-TESTS.md](docs/UART-TESTS.md) shows how
-to capture the frames, and [docs/devices.md](docs/devices.md) lists units that are known to work: add yours.
+pinning a commit (`@<commit>`) keeps a later change from surprising you. If something is off, or your
+unit is not in [docs/devices.md](docs/devices.md) yet, [docs/CAPTURING.md](docs/CAPTURING.md) shows how to capture its
+frames from boot and send them in an issue.
 
 ## Development
 

@@ -3,24 +3,26 @@
 How to send frames to a real unit and capture what it answers, to settle a conflict
 ([CONFLICTS.md](CONFLICTS.md)) or fill a gap in the test frames ([APPROACH.md](APPROACH.md), "Our own
 captures"). Both units in [devices.md](devices.md), `authors_first_dimstal_unit` and `authors_comfee_unit`, are set up for it.
+This page is the maintainer's setup; how anyone captures their own unit and sends it in is
+[CAPTURING.md](CAPTURING.md).
 
 ## Setup
 
-The unit is driven by an SMLIGHT SLWF-01 Pro (ESP8266) on its UART, running ESPHome's `midea` component with
-two test additions. The firmware config lives in the maintainer's Home Assistant config repository, not here:
+The unit is driven by an SMLIGHT SLWF-01 Pro (ESP8266) on its UART, running `mideai` with the capture additions of
+[CAPTURING.md](CAPTURING.md). The firmware config lives in the maintainer's Home Assistant config repository, not here:
 
-- **`uart: debug:`** logs every UART frame in both directions as hex, one line per frame (a frame ends after
-  20 ms of silence). `>>>` is sent by the dongle, `<<<` is received from the unit.
-- **API action `raw_query`** (a string `data`) sends any `0x41` query. `data` is the payload in hex, spaces
-  allowed, **without** the message id and CRC-8: the firmware appends both, builds the frame header and queues
-  it behind the component's own requests, so it never collides with them. Any reply is accepted and logged.
-- **API action `raw_frame`** (a string `frame`) writes a whole frame exactly as given, header to checksum, for
-  tests of the header bytes. It bypasses the request queue, so it can collide with the component's own
-  polling: some replies are lost or garbled. Send each frame a few times, with a message id of its own so
-  the reply can be told apart, and keep only replies whose checksum is right.
+- **`log_frames: true`** logs every frame in both directions as hex, one line per frame. `>>>` is sent by the
+  dongle, `<<<` is received from the unit.
+- **API action `raw_query`** (`data`, a list of bytes) sends any query body. `mideai` appends the message id and
+  CRC-8, builds the frame and queues it ahead of its own polling, so it never collides with it, and waits for the
+  answer, which is logged and decoded.
+- **API action `raw_frame`** (`data`, a list of bytes) writes a whole frame exactly as given, header to checksum, for
+  tests of the header bytes. It goes through the same queue, but is not waited for; an answer is logged and decoded.
+- **API action `start`** and the **Start mideai** button run the start-up (again); with `start_on_boot: false` the
+  dongle only listens after boot until then.
 
-The component keeps polling on its own: get state every second, and the group 4 power query now and then.
-Those frames are in the log too.
+`mideai` keeps polling on its own: the state every second, every group of data every 30 s and the properties the
+entities need. Those frames are in the log too.
 
 Units, offsets and the dongle's address are in the Home Assistant config repository. Do not put MAC
 addresses, IP addresses or Wi-Fi details into this repository.
@@ -32,7 +34,7 @@ From Home Assistant, call the device's action, `esphome.<node name>_raw_query`:
 ```yaml
 action: esphome.<node name>_raw_query
 data:
-  data: "41 21 01 45 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 04"
+  data: [0x41, 0x21, 0x01, 0x45, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x04]
 ```
 
 From Claude, the same goes through the Home Assistant MCP (`ha_call_service`, domain `esphome`).
@@ -58,7 +60,7 @@ curl -s -N -m 600 http://<dongle address>/events > capture.log
 Keep only the frames:
 
 ```bash
-grep '^data: ' capture.log | sed 's/\x1b\[[0-9;]*m//g' | grep 'uart_debug'
+grep '^data: ' capture.log | sed 's/\x1b\[[0-9;]*m//g' | grep -E '\[mideai:[0-9]+\]: (>>>|<<<)'
 ```
 
 `esphome logs <config>.yaml` or the ESPHome Device Builder show the same lines. The log has no wall-clock time;
@@ -67,12 +69,13 @@ boot.
 
 ## Flashing a change
 
-The firmware is built by the ESPHome Device Builder app in Home Assistant, from the config repository:
+`mideai` needs a newer ESPHome than Home Assistant's Device Builder has, so the firmware is built with this
+repository's dev checkout (`script/setup-dev`), from the config repository next to it:
 
-1. Commit and push the change to the config repository.
-2. Pull it into Home Assistant: action `git_ha_ppens.pull` (it also auto-pulls).
-3. Through the app's MCP API (`ha_manage_app`, path `/api/mcp`): `get_config` to see that the change arrived,
-   `validate_config`, `compile`, and only then `install` (OTA). Poll each job with `get_job`.
+```bash
+.esphome-dev/venv/bin/esphome compile ../homeassistant-config/esphome/<config>.yaml
+.esphome-dev/venv/bin/esphome upload ../homeassistant-config/esphome/<config>.yaml --device <dongle address>
+```
 
 A flash has no undo. Compile first, so a build error never reaches the dongle. Ask the owner before flashing
 and before switching the unit on.
