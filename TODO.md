@@ -1,8 +1,5 @@
 # TODO
 
-Open work that is not a failing test. The failing tests are the rest of the list: the device layer is written
-tests first, and its tests fail until it is implemented (D-020).
-
 ## Docs
 
 ## Tests
