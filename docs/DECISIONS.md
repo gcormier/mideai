@@ -411,8 +411,10 @@ places where `mideai`'s YAML differs.
 
 ## D-022: The layers are checked by a table and by clang-tidy
 
-A layer may use any layer below it, not only the one right below, and never one above or beside it (an entity
-never uses another entity). `script/check_layers.py` holds the rules as one table, layer by layer: the folders
+A layer may use itself, the parts beside it (one entity another, one mapping another) and any layer below it,
+not only the one right below, and never one above it. The plain C++ part of a split layer is the lower one: the
+device core does not use the shell (D-020), and an entity's mapping does not use the entity classes.
+`script/check_layers.py` holds the rules as one table, layer by layer: the folders
 of ours it may include, the ESPHome headers it may include, the C++ standard headers it may include, and the
 tokens it must not contain outside comments and strings. It has its own tests (`tests/script/`), one per rule,
 each with a file that breaks it and one that keeps it, and a test that this repository keeps them all.
@@ -429,8 +431,9 @@ on every component upstream, so running it here finds now what a review would fi
 PlatformIO tidy environment for every library ESPHome uses. Ours instead takes the compile command of the C++
 unit test build of the hub (which `script/test` has made, with the defines our components need), drops the
 sanitizer and precompiled header flags, adds ESPHome's tidy warnings, and reads our headers from this
-repository first. Only findings in our components count. The tests are not checked yet: gtest's macros trip
-ESPHome's rules (`goto`, globals, the name `PrintTo` gtest needs), and their own findings are left for later.
+repository first. Libraries such as googletest are passed as system headers (`-isystem`), as ESPHome's own
+script does, so findings inside their macros (`TEST()` expands to a `goto` and a global) are not reported.
+Only findings in our components count. The tests are not checked yet: their own findings are left for later.
 
 **Not checked:** the Python side. The shell's `__init__.py` imports the entity components, which is the one
 dependency that points up, as D-021 needs.

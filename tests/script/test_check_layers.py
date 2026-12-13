@@ -60,7 +60,10 @@ def test_this_repository_keeps_the_rules() -> None:
             '#include "esphome/components/mideai_link/link.h"\n#include "esphome/components/uart/uart.h"\n',
         ),
         (SHELL, '#include "mideai.h"\n#include <functional>\n'),
-        # An entity: every layer below, its own mapping, ESPHome
+        # An entity: every layer below, the other entities, every mapping, ESPHome
+        (SENSORS, '#include "esphome/components/mideai/climate/mideai_climate.h"\n'),
+        (CLIMATE, '#include "esphome/components/mideai_sensors/sensor_mapping.h"\n'),
+        (CLIMATE, '#include "esphome/components/mideai_buttons/mideai_button.h"\n'),
         (
             CLIMATE,
             '#include "esphome/components/mideai/mideai.h"\n#include "climate_mapping.h"\n',
@@ -73,7 +76,11 @@ def test_this_repository_keeps_the_rules() -> None:
             SENSORS,
             '#include "esphome/components/mideai_protocol/state.h"\n#include "esphome/core/log.h"\n',
         ),
-        # A mapping: the protocol, and the climate values for climate's
+        # A mapping: the protocol, the other mappings, and the climate values for climate's
+        (
+            SENSOR_MAPPING,
+            '#include "esphome/components/mideai/climate/climate_mapping.h"\n',
+        ),
         (
             SENSOR_MAPPING,
             '#include "esphome/components/mideai_protocol/response.h"\n#include <cmath>\n',
@@ -100,7 +107,7 @@ def test_allowed(tmp_path: Path, file: str, text: str) -> None:
         (
             PROTOCOL,
             '#include "esphome/components/mideai_link/link.h"\n',
-            "above or beside the protocol",
+            "above the protocol",
         ),
         (PROTOCOL, '#include "../mideai_link/link.h"\n', "full path"),
         (PROTOCOL, "#include <esphome/core/log.h>\n", "angle brackets"),
@@ -126,12 +133,12 @@ def test_allowed(tmp_path: Path, file: str, text: str) -> None:
         (
             LINK,
             '#include "esphome/components/mideai/mideai.h"\n',
-            "above or beside the device core",
+            "above the device core",
         ),
         (
             LINK,
             '#include "esphome/components/mideai_sensors/sensor_mapping.h"\n',
-            "above or beside",
+            "above",
         ),
         (LINK, "#include <functional>\n", "<functional>"),
         (LINK, "std::function<void()> callback;\n", "an allocating container"),
@@ -140,45 +147,34 @@ def test_allowed(tmp_path: Path, file: str, text: str) -> None:
         (
             SHELL,
             '#include "esphome/components/mideai/climate/mideai_climate.h"\n',
-            "above or beside the device shell",
+            "above the device shell",
         ),
         (
             SHELL,
             '#include "esphome/components/mideai_sensors/mideai_sensors.h"\n',
-            "above or beside",
+            "above",
         ),
         (SHELL, '#include "climate/climate_mapping.h"\n', "full path"),
-        # An entity includes no other entity, nor its mapping's sibling entity
-        (
-            SENSORS,
-            '#include "esphome/components/mideai/climate/mideai_climate.h"\n',
-            "beside the entity",
-        ),
-        (
-            CLIMATE,
-            '#include "esphome/components/mideai_sensors/sensor_mapping.h"\n',
-            "beside the entity",
-        ),
-        (
-            CLIMATE,
-            '#include "esphome/components/mideai_buttons/mideai_button.h"\n',
-            "beside the entity",
-        ),
         # A mapping is plain functions over the protocol
         (
             SENSOR_MAPPING,
             '#include "esphome/components/mideai/mideai.h"\n',
-            "above or beside an entity mapping",
+            "above an entity mapping",
         ),
         (
             SENSOR_MAPPING,
             '#include "esphome/components/mideai_link/link.h"\n',
-            "above or beside an entity mapping",
+            "above an entity mapping",
         ),
         (
             SENSOR_MAPPING,
             '#include "mideai_sensors.h"\n',
-            "above or beside an entity mapping",
+            "above an entity mapping",
+        ),
+        (
+            CLIMATE_MAPPING,
+            '#include "esphome/components/mideai_buttons/mideai_button.h"\n',
+            "above an entity mapping",
         ),
         (
             SENSOR_MAPPING,

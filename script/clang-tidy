@@ -74,6 +74,14 @@ def base_arguments(commands: Path) -> list[str]:
         ):
             continue
         arguments.append(word)
+    # Libraries (googletest) as system headers, as ESPHome's script/clang-tidy does: findings in their macros,
+    # such as TEST() and EXPECT_EQ(), are not ours
+    arguments = [
+        f"-isystem{word[2:].strip(chr(39))}"
+        if word.startswith("-I") and "pio_components" in word
+        else word
+        for word in arguments
+    ]
     # This repository first, so our headers are read from here and not from the build's copies
     arguments = [f"-I{ROOT}", *arguments, *TIDY_FLAGS]
     if sys.platform == "darwin":

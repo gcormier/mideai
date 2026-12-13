@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Check that each layer of the C++ code includes and uses only what it may (docs/ARCHITECTURE.md).
 
-A layer may use any layer below it, never one above it or beside it. On top of that:
+A layer may use itself, the layers beside it and any layer below it, never one above it. On top of that:
 
 - The protocol (mideai_protocol, D-005, D-015) and the device core (mideai_link, D-020) are plain C++: no
   ESPHome header (the core may use the frame reader, D-014), only an allowed list of C++ standard headers, no
   heap, no logging, no clock. The protocol has no virtual functions and keeps no state between calls.
-- The device shell (files directly in mideai/) includes no entity.
-- An entity component includes no other entity component.
-- The mapping files of the entities (*_mapping.h/.cpp) are plain functions over the protocol: no shell, no
-  core, no logging, and no ESPHome header but the climate values climate_mapping translates to.
+- The device shell (files directly in mideai/) includes no entity, and the core does not include the shell.
+- Entity components may include each other.
+- The mapping files of the entities (*_mapping.h/.cpp) are plain functions over the protocol: they may include
+  each other, but no entity class, no shell, no core, no logging, and no ESPHome header but the climate values
+  climate_mapping translates to.
 - Every include of one of our files names it by its full path, or by its bare name in the same folder.
 - Every C++ file under esphome/components/mideai* belongs to a layer, so a new folder is not left unchecked.
 
@@ -75,7 +76,7 @@ class Layer:
     name: str
     # Folders under esphome/components (files directly in them), or single files
     paths: tuple[str, ...]
-    # Our folders this layer may include from: the rest of ours is above or beside it
+    # Our folders this layer may include from, besides its own: the rest of ours is above it
     may_include: tuple[str, ...]
     # ESPHome headers (outside our folders) it may include; None: any
     esphome: tuple[str, ...] | None = None
@@ -122,11 +123,8 @@ LAYERS: tuple[Layer, ...] = (
         ),
         forbidden=NO_LOG_NO_CLOCK,
     ),
-    # Each entity component may use the layers below it and its own folder, never another entity
-    *(
-        Layer(f"the entity {entity}", (entity,), (PROTOCOL, LINK, SHELL, entity))
-        for entity in ENTITIES
-    ),
+    # The entities may use the layers below them, each other, and every mapping
+    Layer("an entity", ENTITIES, (PROTOCOL, LINK, SHELL, *ENTITIES)),
 )
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]')
@@ -198,18 +196,9 @@ def check_include(layer: Layer, relative: str, bracket: str, name: str) -> str |
     if match := OURS.match(name):
         target = match.group(1)
         target_layer = layer_of(name.removeprefix("esphome/components/"))
-        if target_layer is layer:
+        if target_layer is layer or target in layer.may_include:
             return None
-        # An entity may use its own mapping
-        if (
-            target_layer is not None
-            and target_layer.name == "an entity mapping"
-            and target in layer.paths
-        ):
-            return None
-        if target in layer.may_include:
-            return None
-        return f"includes {name}, which is above or beside {layer.name}"
+        return f"includes {name}, which is above {layer.name}"
     if layer.esphome is not None and name not in layer.esphome:
         return f"includes {name}: {layer.name} may not use ESPHome headers" + (
             f" other than {', '.join(layer.esphome)}" if layer.esphome else ""

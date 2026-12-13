@@ -3,8 +3,10 @@
 `mideai` is built in layers, and each is tested on its own. A layer may use any layer below it, not only the
 one right below: the entities read the protocol's `State` and `Capabilities` and build its `SetStateCommand`,
 and they read the unit's state from the device core through the shell (`parent_->link().state()`). The
-protocol's types are what the layers pass to each other. A layer never uses one above it, nor one beside it: an
-entity does not use another entity. The reasons are in [DECISIONS.md](DECISIONS.md): D-005 and D-015 (protocol
+protocol's types are what the layers pass to each other. A layer may also use itself and the parts beside it:
+one entity may use another, and one mapping another. A layer never uses one above it. Where a layer is split
+into a plain C++ part and an ESPHome part, the plain part is the lower one: the device core does not use the
+shell, and an entity's mapping does not use the entity classes. The reasons are in [DECISIONS.md](DECISIONS.md): D-005 and D-015 (protocol
 layer), D-014 (frame reading), D-018 (how the device talks to the unit), D-020 (the device layer's core and
 shell), D-006 (`midea` and the YAML) and D-022 (how the layers are checked).
 
@@ -180,7 +182,7 @@ The layers are checked, not just a convention (D-022):
 - `script/check_layers.py` (run by `script/lint`, tested in `tests/script/`) holds the rules as one table:
   what each layer may include, which C++ standard headers the plain C++ layers may use, and what they must
   not contain (heap, logging, the clock; for the protocol also virtual functions and state between calls). It
-  fails on an include of a layer above or beside, on a relative include such as `"../mideai_link/link.h"`, and
+  fails on an include of a layer above, on a relative include such as `"../mideai_link/link.h"`, and
   on a C++ file in a folder that belongs to no layer, so a new component has to be added to the table.
 - `script/clang-tidy` (run in CI after `script/test`) runs clang-tidy with ESPHome's `.clang-tidy` over the
   components, with the headers and defines of the unit test build.

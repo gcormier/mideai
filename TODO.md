@@ -12,10 +12,10 @@ tests first, and its tests fail until it is implemented (D-020).
 - Port the real frames from midea_ac_lan (group 5 diagnostics, follow me in the state response).
 - Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
   device layer.
-- clang-tidy the tests too (`script/clang-tidy tests/components/...`): their findings are gtest's macros
-  (`goto`, globals), the name `PrintTo` gtest needs, and a few of their own (braces, `emplace_back`, naming in
-  `link_polling_test.cpp` and `mideai_climate_test.cpp`, a duplicate include in `msmart_ng_state_response.cpp`).
-  Turn off the checks gtest trips for the tests, then fix the rest (D-022).
+- clang-tidy the tests too (`script/clang-tidy tests/components/...`), then run it on them in CI. 34
+  findings, none in what a test checks: 24 `PrintTo` (the name gtest looks for, so `NOLINT` as ESPHome's tests
+  do), and among the rest braces and `emplace_back` in `link_follow_me_test.cpp`, naming in `link_polling_test.cpp` and
+  `mideai_climate_test.cpp`, a duplicate include in `msmart_ng_state_response.cpp` (D-022).
   
 
 ## Features
