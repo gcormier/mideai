@@ -448,7 +448,9 @@ beep. Midea's 2024 Lua plugin sends `41 61 …`, also when the buzzer is off; Mi
   the beep bit was silent: the unit mutes it, as it does for the remote.
 - authors_first_dimstal_unit, 2026-12-13, with the unit off: the unit answers `41 61` with its state, still off,
   and the display flag (state byte 14) still on; the display switch stays on, and switching it on again sends
-  nothing. Whether the display changed where it cannot be seen, or after the unit is switched on, is not known.
+  nothing. Seen by eye: the display goes dark when the unit is switched off, the toggle changes nothing, and
+  the display is lit again when the unit is switched on. The unit ignores the toggle while off and does not keep
+  it for later; the display flag is the setting, not whether the display is lit.
 - Decided: `41 61`, with no beep option. The unit decides when to beep.
 
 ### C-27
