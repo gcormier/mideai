@@ -1,6 +1,6 @@
 # mideai
 
-> **Current state:** alpha, testing possible, contact author first. Is running on the authors aircon fine. First draft of protocol layer is complete, with 400+ tests. The device layer, the climate entity, the sensors, binary sensors and buttons pass their tests, with 100% line and branch coverage (D-019, D-020). No promises of a stable API yet.
+> **Current state:** alpha, testing possible, you're welcome to contact @maiksprenger. Is running on the authors aircon fine. First version of layers are ready, with 400+ tests. Loads of tiny things to look at (see TODO.md) No promises of a stable API yet.
 
 AI-built, feature-complete, native ESPhome component to drive Midea-built aircons, built and tested against hundreds of traces.
 
