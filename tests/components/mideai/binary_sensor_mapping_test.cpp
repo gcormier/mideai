@@ -80,6 +80,8 @@ TEST(BinarySensorMappingTest, Values) {
       {BinarySensorType::BINARY_SENSOR_TYPE_WATER_PUMP, [](State &s) { s.water_pump_running = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_DEFROST, [](State &s) { s.defrost = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, [](State &s) { s.self_clean = true; }},
+      {BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME, [](State &s) { s.wind_on_me = true; }},
+      {BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME, [](State &s) { s.wind_off_me = true; }},
   };
   ASSERT_EQ(sizeof(cases) / sizeof(cases[0]), COUNT);
   for (const auto &[type, set] : cases) {
@@ -95,7 +97,8 @@ TEST(BinarySensorMappingTest, Values) {
 }
 
 // Self clean is a property: polled with the properties query, published from its answer and the set properties
-// acknowledgement (both RESPONSE_TYPE_PROPERTIES), not from the state. No other binary sensor names a property.
+// acknowledgement (both RESPONSE_TYPE_PROPERTIES), not from the state. Only it and wind on me and off me name a
+// property.
 TEST(BinarySensorMappingTest, SelfCleanIsAProperty) {
   const auto self_clean = BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN;
   EXPECT_EQ(binary_sensor_property(self_clean), 0x0039);
@@ -108,24 +111,28 @@ TEST(BinarySensorMappingTest, SelfCleanIsAProperty) {
   EXPECT_TRUE(binary_sensor_value(self_clean, state));
   for (size_t i = 0; i < COUNT; i++) {
     const auto type = static_cast<BinarySensorType>(i);
-    if (type != self_clean)
+    if (type != self_clean && type != BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME &&
+        type != BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME)
       EXPECT_EQ(binary_sensor_property(type), 0) << i;
   }
   EXPECT_EQ(binary_sensor_property(BinarySensorType::BINARY_SENSOR_TYPE_COUNT), 0);
 }
 
-// Aux heat, aux heat only, purifier and self clean have capabilities; every other binary sensor is always shown.
+// Aux heat, aux heat only, purifier, self clean and wind on me and off me have capabilities; every other binary sensor
+// is always shown.
 TEST(BinarySensorMappingTest, Capabilities) {
   using mideai_protocol::Capabilities;
   Capabilities reported_none_offered;
-  for (uint16_t id : {0x0219, 0x0214, 0x021E, 0x0039})
+  for (uint16_t id : {0x0219, 0x0214, 0x021E, 0x0039, 0x0032, 0x0033})
     reported_none_offered.add_reported(id);
   for (size_t i = 0; i <= COUNT; i++) {
     const auto type = static_cast<BinarySensorType>(i);
     const bool has = type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER ||
-                     type == BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN;
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME;
     EXPECT_EQ(binary_sensor_has_capability(type), has) << i;
     // Not mentioned: shown
     EXPECT_TRUE(binary_sensor_offered(type, Capabilities{})) << i;
@@ -168,6 +175,29 @@ TEST(BinarySensorMappingTest, PurifierAndSelfCleanOffered) {
   c.self_clean = true;
   EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, c));
   EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, c));
+}
+
+// Wind on me (0x0032) and off me (0x0033), from midea-lan's person capabilities (C-29): properties, published from the
+// properties answer. Each is hidden only when the unit reports its capability without offering it (D-023).
+TEST(BinarySensorMappingTest, WindOnAndOffMe) {
+  const auto on_me = BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME;
+  const auto off_me = BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME;
+  EXPECT_EQ(binary_sensor_property(on_me), 0x0032);
+  EXPECT_EQ(binary_sensor_property(off_me), 0x0033);
+  for (const auto type : {on_me, off_me}) {
+    EXPECT_EQ(binary_sensor_group(type), 0);
+    EXPECT_TRUE(binary_sensor_updated_by(type, ResponseType::RESPONSE_TYPE_PROPERTIES));
+    EXPECT_FALSE(binary_sensor_updated_by(type, ResponseType::RESPONSE_TYPE_STATE));
+  }
+  mideai_protocol::Capabilities c;
+  c.add_reported(0x0032);
+  c.wind_on_me = true;
+  EXPECT_TRUE(binary_sensor_offered(on_me, c));
+  EXPECT_TRUE(binary_sensor_offered(off_me, c));  // 0x0033 not mentioned
+  c.add_reported(0x0033);
+  EXPECT_FALSE(binary_sensor_offered(off_me, c));
+  c.wind_off_me = true;
+  EXPECT_TRUE(binary_sensor_offered(off_me, c));
 }
 
 }  // namespace esphome::mideai_binary_sensors::testing

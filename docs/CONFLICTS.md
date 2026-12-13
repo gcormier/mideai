@@ -46,6 +46,8 @@ Status: **open** (undecided), **decided** (a decision, a default or an option, i
 | [C-26](#c-26) | Display toggle: byte 1 and the beep | decided: `41 61`, no beep option |
 | [C-27](#c-27) | State response: payload length for target humidity | decided: 21, as smart dry and Midea's Lua |
 | [C-28](#c-28) | Set state byte 22 bit 3: fresh air filter reset or not | decided: not sent for a filter reset |
+| [C-29](#c-29) | Property `0x0032`: is 2 wind off me | decided: yes, as Midea's Lua |
+| [C-30](#c-30) | Leaving dry mode: fan speed and the dry flag | decided: fan auto, the dry flag kept |
 
 ## Responses
 
@@ -73,15 +75,21 @@ the half degree when the tenths are 5 or more.
 minus 12. midea-lan uses it only when the standard target is 17 or 17.5; msmart-ng whenever it is not 0.
 
 - Tests: `MideaLanLowTemperatureTest` (the 18.0 case, and `LuaRangeBelowThirteen`),
+  `MideaLanDeviceAcTest.Model220F4047StandardDecoding`,
   `OwnCapturesAuthorsFirstDimstalUnitTest.FrostProtection`.
 - Midea's 2024 Lua plugin uses byte 13 whenever it is not 0: values 1 to 25 are 13 to 37 C, 26 to 31 are
   7 to 12 C. msmart-ng's code notes that range as a TODO.
-- authors_first_dimstal_unit and authors_comfee_unit, about 460 state frames, and every state frame in our tests: byte 13 always
-  agrees with byte 2, or is 0. 16 C comes as byte 2 = 17, byte 13 = 4. The 18.0 case, where they disagree,
+- authors_first_dimstal_unit and authors_comfee_unit, about 460 state frames, and every state frame in our tests but the one
+  below: byte 13 always agrees with byte 2, or is 0. 16 C comes as byte 2 = 17, byte 13 = 4. The 18.0 case, where they disagree,
   is made up for midea-lan's test; no unit was seen to send it.
 - authors_first_dimstal_unit, 2026-12-11: frost protection (8 C heating, switched on with the remote below 16 C) leaves the
   target bytes at 16 C and sets byte 21 bit 0x80 (C-03). So the 7 to 12 C range is not how this unit
   reports it; it may be other models'.
+- A real capture where they disagree: model 220F4047, subtype 8
+  ([midea_ac_lan#998](https://github.com/wuwentao/midea_ac_lan/issues/998),
+  `MideaLanDeviceAcTest.Model220F4047StandardDecoding`) sends byte 2 = 16.5 C and byte 13 = 23.5 C. Its indoor
+  and outdoor temperatures are encoded in a way of its own too (midea-lan decodes them per model), so it does not
+  show which byte the target is in.
 - Decided: Midea's Lua. The made-up case now expects 16.0, as msmart-ng and the Lua read it.
 
 ### C-03
@@ -214,6 +222,21 @@ What the sources call it:
   `OwnCapturesAuthorsFirstDimstalUnitTest.FollowMeActive` and `OwnCapturesAuthorsFirstDimstalUnitTest.FollowMeWithoutFlag` (0).
 - Decided: not decoded, as its meaning is not known. If it is ever decoded, it must not feed `follow_me`
   or be written back into set state.
+
+### C-29
+
+**Property `0x0032`: is 2 wind off me.** midea-lan reads `0x0032` (wind straight, wind on me) as on only when it
+is 1, and `0x0033` (wind avoid, wind off me) as on when it is not 0. It says on purpose that it does not decode a
+2 in `0x0032`.
+
+- Tests: `MideaLanPersonCapabilitiesTest.LiveFlags`, `MideaLanPersonCapabilitiesTest.WindOffMeInWindOnMe`.
+- Midea's 2024 Lua (`T_0000_AC_00000Q1B_2024013001.lua` in msmart-ng's `reference/0xAC`) reads a 2 in `0x0032`
+  as wind avoid on (`yb_wind_avoid`), and 0 as both off; `0x0033`, when it comes, sets wind avoid again, on for 1
+  or 2. It writes wind avoid as 2 in `0x0032` for five SN8s (the YB series), as `0x0033` otherwise, and asks
+  those units for `0x0032` instead of `0x0033`.
+- Decided: as the Lua. A 2 in `0x0032` is wind off me, a later `0x0033` in the same answer has the last word.
+  midea-lan's tests pass unchanged: a unit with both ids reports both. Writing wind off me as 2 in `0x0032` needs
+  the SN8, which `mideai` does not know; it writes `0x0033`.
 
 ## Commands
 
@@ -452,6 +475,21 @@ filter (`fresh_filter_reset`). midea-lan reads and writes it as independent aux 
 - Decided: the filter reset sends only byte 10 bit 7. Byte 22 bit 3 stays independent aux heat, as the unit
   reported it. A unit with an electric aux heater would show what byte 22 bit 3 does there, and one with a fresh
   air filter whether it needs byte 22 (docs/devices.md).
+
+### C-30
+
+**Leaving dry mode: fan speed and the dry flag.** On a change of mode, midea-lan clears the dry flag (set state byte
+9 bit 2) and, when the unit was in dry mode, sends fan auto (midea-lan `test_set_attribute_mode_change_from_dry`,
+from midea-local [#422](https://github.com/midea-lan/midea-local/pull/422)). midea, msmart-ng and Midea's Lua send
+both as the unit reported them.
+
+- Tests: `MideaLanDeviceAcClimateTest.ModeChangeFromDry`, `MideaLanDeviceAcClimateTest.DryFlagKept`.
+- Evidence: [esphome/issues#6003](https://github.com/esphome/issues/issues/6003): Senville, MDV, Midea, MrCool and
+  Inventor units stay in dry mode, with `midea`, when they entered it with a manual fan speed. Users found that
+  setting the fan to auto first lets them leave it. Nobody reported that the dry flag matters.
+- Midea's 2024 Lua keeps the dry flag through a mode change: it is a function of its own (`dry`), sent as reported.
+- Decided: leaving dry or smart dry for another mode sends fan auto, whatever fan the same call asks for (a later
+  call sets it). The dry flag stays as the unit reported it, as Midea's Lua: what it does is open (`TODO.md`).
 
 ## Framing
 

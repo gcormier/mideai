@@ -4,8 +4,8 @@
 // bytes that came in and the time, and hands the frames to write to its listener. It never reads a clock or a
 // UART itself, so the tests drive it with any time they like. How it talks to the unit is D-018.
 
-#include <cstddef>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "esphome/components/mideai_protocol/capabilities.h"
@@ -70,8 +70,10 @@ struct LinkConfig {
   // group_interval, one at a time beside the state poll. For the sensors.
   uint16_t poll_groups{0};
   uint32_t group_interval_ms{30000};
-  // The properties to ask for with one properties query (0xB1), every group_interval beside the state poll. For
-  // the binary sensors (self clean). None: no query.
+  // The properties to ask for with one properties query (0xB1), every group_interval beside the state poll. For the
+  // binary sensors (self clean, wind on me and off me). A property a capability speaks for (wind on me and off me) is
+  // asked for only on a unit that lists it, as midea-lan does: some units answer a query that holds a property they
+  // lack with no properties at all. None left: no query.
   mideai_protocol::GetPropertiesCommand poll_properties{};
   // A group the unit has not answered this many polls in a row (each with every attempt) is dead: it is not
   // asked for again until the next start. Units answer only some groups. The properties query is dropped the same
@@ -152,6 +154,11 @@ class Link {
   // as after the link's own flag: the unit takes follow me from set state with the flag only once a
   // temperature follows (C-22). Switching the unit on from off is such a set state.
   bool request_set_state(const SetStateCommand &command);
+  // What the next set state is built on: the last one queued while it waits for its answer, else the state as the unit
+  // last reported it (SetStateCommand::from_state). So a change that comes before the unit answered the one before
+  // keeps it: a mode change and then a target, sent at once, would otherwise switch the unit back off (midea-lan, from
+  // midea-local#495). Never with a beep or a filter reset, which are for one set state only.
+  SetStateCommand set_state_base() const;
 
   // What the network status says, from the next one sent on.
   void set_network_status(const NetworkStatusCommand &status);
@@ -195,6 +202,8 @@ class Link {
     uint8_t group{0};
     // The properties poll
     bool properties{false};
+    // Set state queued with request_set_state
+    bool set_state{false};
   };
 
   // The next request due, if any: the user's first, then the start-up, then polling.
@@ -215,6 +224,9 @@ class Link {
   // The follow me request due, if any (C-22).
   bool next_follow_me_request_(uint32_t now, Request &request);
   void follow_me_changed_(bool was_wanted);
+  bool enqueue_(const Frame &frame, bool expects_answer, bool set_state);
+  // The properties to poll: those of the config the unit's capabilities offer
+  mideai_protocol::GetPropertiesCommand properties_to_poll_() const;
 
   LinkListener *listener_;
   LinkConfig config_;
@@ -256,6 +268,12 @@ class Link {
   bool properties_polled_{false};
   uint8_t properties_failures_{0};
   bool properties_dead_{false};
+  // The last set state queued with request_set_state, and how many of them wait for their answer
+  SetStateCommand pending_set_state_{};
+  uint8_t set_states_pending_{0};
+  // The unit sends its outdoor unit report (0xA5): its power wins over group 4's, which some units report as 0
+  // (midea-lan, a Q1A in its issue 318). Group 1 with the compressor stopped sets it to 0.
+  bool outdoor_unit_power_seen_{false};
   uint32_t last_network_status_at_{0};
   bool state_polled_{false};
 

@@ -4,15 +4,27 @@
 
 ## Tests
 
-- Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
-  device layer.
-  
 
 ## Features
 
 - More entities to hide when the unit says it lacks them (D-023), once we are sure of the capability: the
   louver angle sensors (0x0009, 0x000A), the fresh air filter alert (0x004B), the filter alert (0x0217) and
   the energy sensors (0x0216, after the group 4 items below).
+
+- Switches for wind on me and wind off me (property 0x0032 and 0x0033, set with the properties command): the
+  binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
+  series); check on a unit which one it takes.
+
+- The properties query asks for every property an entity needs in one frame. midea-lan PR #111 saw units reset
+  or answer empty with 12 ids or more: cap a query at 11 and split the rest.
+
+- Check whether comfort mode and power saving end the other presets on the units that have them, as midea-lan
+  does; `mideai` keeps them through a preset change for now.
+
+- Model quirks midea-lan keys on the SN8 (220F4047, 22013279, Q1B, Q1F): the UART gives no SN8. If a unit
+  shows one of them, find a sign in its frames instead, or an option in the YAML.
+
+- An option to override capabilities a unit lists wrong (midea-lan's customize), once a unit needs it.
 
 - `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
   power sensors. Remove it, or say why it stays.

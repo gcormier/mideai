@@ -125,8 +125,14 @@ static uint8_t to_raw_swing(ClimateSwingMode mode) {
 }
 
 SetStateCommand to_command(const State &state, const Change &change) {
-  // Everything as the unit last reported it
-  SetStateCommand command = SetStateCommand::from_state(state);
+  return to_command(SetStateCommand::from_state(state), change);
+}
+
+static bool is_dry(uint8_t mode) { return mode == MODE_DRY || mode == MODE_SMART_DRY; }
+
+SetStateCommand to_command(const SetStateCommand &base, const Change &change) {
+  // Everything as the unit last reported it, or as the set state before this one asks
+  SetStateCommand command = base;
   command.beep_on = change.beeper;
 
   // Then the change
@@ -134,9 +140,9 @@ SetStateCommand to_command(const State &state, const Change &change) {
     if (*change.mode == CLIMATE_MODE_OFF) {
       command.power_on = false;
     } else {
-      const uint8_t mode = to_raw_mode(*change.mode, state.operational_mode);
+      const uint8_t mode = to_raw_mode(*change.mode, base.operational_mode);
       // A preset belongs to a mode: a change of mode ends it
-      if (mode != state.operational_mode || !state.power_on)
+      if (mode != base.operational_mode || !base.power_on)
         command.eco = command.turbo = command.sleep = command.freeze_protection = false;
       command.power_on = true;
       command.operational_mode = mode;
@@ -149,6 +155,10 @@ SetStateCommand to_command(const State &state, const Change &change) {
   } else if (change.fan_mode.has_value()) {
     command.fan_speed = to_raw_fan(*change.fan_mode);
   }
+  // Units that entered dry mode with a manual fan speed stay in it when they are sent one on the way out (C-30,
+  // esphome/issues#6003): leaving it sends fan auto, whatever fan this change asks for
+  if (command.power_on && is_dry(base.operational_mode) && !is_dry(command.operational_mode))
+    command.fan_speed = FAN_SPEED_AUTO;
   if (change.swing_mode.has_value())
     command.swing_mode = to_raw_swing(*change.swing_mode);
   if (change.custom_preset != nullptr || change.preset.has_value()) {

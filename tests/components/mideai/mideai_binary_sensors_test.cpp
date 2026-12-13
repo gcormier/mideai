@@ -9,7 +9,6 @@
 
 namespace esphome::mideai_binary_sensors::testing {
 
-using ::testing::NiceMock;
 using mideai::testing::bytes_of;
 using mideai::testing::captured_log;
 using mideai::testing::from_hex;
@@ -17,6 +16,7 @@ using mideai::testing::MockUARTComponent;
 using mideai::testing::STATE_HEAT_22;
 using mideai_protocol::DeviceType;
 using mideai_protocol::FrameType;
+using ::testing::NiceMock;
 
 // msmart-ng's made-up group 1 (compressor at 28 Hz) and group 2 (water pump running) payloads, and a group 5
 // payload of a unit defrosting (https://github.com/mill1000/midea-msmart/issues/248#issue-4000765033)
@@ -205,6 +205,50 @@ TEST_F(MideaiBinarySensorsTest, UnknownTypeIgnored) {
   this->setup_();
   this->unit_sends_(from_hex(STATE_HEAT_22));
   EXPECT_FALSE(this->error_.has_state());
+}
+
+// Wind on me and off me are hidden when the unit says it lacks them (midea-lan's person capabilities, D-023): a unit
+// offering wind on me (0x0032 = 1) and reporting wind off me as absent (0x0033 = 0) keeps the first and loses the
+// second. The other binary sensors have no capability and stay. The capabilities answer is synthetic, built as the
+// units' pages are.
+TEST_F(MideaiBinarySensorsTest, WindHiddenWhenLacking) {
+  binary_sensor::BinarySensor on_me, off_me;
+  this->hub_.set_start_on_boot(true);
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_ERROR, this->error_);
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME, on_me);
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME, off_me);
+  this->setup_();
+  std::vector<uint8_t> payload = {0xB5, 0x02, 0x32, 0x00, 0x01, 0x01, 0x33, 0x00, 0x01, 0x00, 0x00, 0x00};
+  payload.push_back(mideai_protocol::crc8(payload.data(), payload.size()));
+  this->unit_sends_(bytes_of(mideai_protocol::build_frame(
+      DeviceType::DEVICE_TYPE_AIR_CONDITIONER, FrameType::FRAME_TYPE_QUERY, payload.data(), payload.size())));
+  for (int i = 0; i < 6000; i++) {
+    this->now_ += 10;
+    LoopBlockingGuard clock{nullptr, nullptr, this->now_};
+    if (this->hub_.can_proceed())
+      break;
+    this->hub_.loop();
+  }
+  ASSERT_TRUE(this->hub_.link().started());
+  EXPECT_FALSE(this->error_.is_internal());
+  EXPECT_FALSE(on_me.is_internal());
+  EXPECT_TRUE(off_me.is_internal());
+  // Both properties were set for polling; the link asks only for the one offered (link tests)
+  EXPECT_EQ(this->hub_.link().config().poll_properties.count, 2);
+}
+
+// Without the capabilities (start_on_boot: false) both are shown, as every entity (D-023).
+TEST_F(MideaiBinarySensorsTest, WindShownWithoutCapabilities) {
+  binary_sensor::BinarySensor on_me, off_me;
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_ERROR, this->error_);
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME, on_me);
+  this->set_(BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME, off_me);
+  this->setup_();
+  LoopBlockingGuard clock{nullptr, nullptr, this->now_};
+  EXPECT_TRUE(this->hub_.can_proceed());
+  EXPECT_FALSE(this->error_.is_internal());
+  EXPECT_FALSE(on_me.is_internal());
+  EXPECT_FALSE(off_me.is_internal());
 }
 
 TEST_F(MideaiBinarySensorsTest, DumpConfig) {

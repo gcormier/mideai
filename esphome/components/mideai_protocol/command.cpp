@@ -18,6 +18,8 @@ size_t encode_property(const PropertySetting &setting, uint8_t *out, size_t capa
     case PropertyId::PROPERTY_ID_DEGERMING:
     case PropertyId::PROPERTY_ID_SELF_CLEAN:
     case PropertyId::PROPERTY_ID_SOUND:
+    case PropertyId::PROPERTY_ID_WIND_ON_ME:
+    case PropertyId::PROPERTY_ID_WIND_OFF_ME:
       value[0] = v ? 0x01 : 0x00;
       break;
     case PropertyId::PROPERTY_ID_BREEZE_AWAY:
@@ -88,7 +90,11 @@ std::optional<uint8_t> decode_property(PropertyId id, const uint8_t *data, size_
     case PropertyId::PROPERTY_ID_FLASH:
     case PropertyId::PROPERTY_ID_SELF_CLEAN:
     case PropertyId::PROPERTY_ID_SOUND:
+    case PropertyId::PROPERTY_ID_WIND_OFF_ME:
       return data[0] != 0;
+    case PropertyId::PROPERTY_ID_WIND_ON_ME:
+      // 2 is wind off me on units without 0x0033 (C-29)
+      return data[0] == 1;
     case PropertyId::PROPERTY_ID_BREEZE_AWAY:
       return data[0] == 2;
     case PropertyId::PROPERTY_ID_CASCADE:    // wind around, wind around up and down

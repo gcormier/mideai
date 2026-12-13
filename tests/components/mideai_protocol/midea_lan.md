@@ -4,7 +4,8 @@ The files `midea_lan_*.cpp` and `midea_lan_helpers.h` in this folder are derived
 docs/DECISIONS.md, D-013). midea-lan continues midea-local.
 
 - Project: midea-lan, https://github.com/wuwentao/midea-lan
-- Taken from: `tests/devices/ac/message_ac_test.py` at commit `e8f0cc352231a3ca39bdb46de55a80e89685f06f`
+- Taken from: `tests/devices/ac/message_ac_test.py`, `tests/devices/ac/device_ac_test.py` and
+  `tests/devices/ac/person_capabilities_test.py` at commit `e8f0cc352231a3ca39bdb46de55a80e89685f06f`
 - License: MIT. The copyright notice is in `THIRD_PARTY_NOTICES.md` at the root of this repository.
 
 What was taken: the frames and payloads, and the values they decode to or are built from. The test code
@@ -38,6 +39,31 @@ checksum, which midea-lan keeps. Their tests are unchanged.
 Captured frames go through `parse_frame` whole. A few captured frames do not validate as given (their length
 byte or checksum does not match); they are read as payloads, with a comment in the test.
 
+## Device tests
+
+`device_ac_test.py` and `person_capabilities_test.py` test midea-lan's device layer. Their frames and what
+they check are ported to the layer of `mideai` that does the same job, each file with the `midea_lan` prefix:
+
+- `midea_lan_person_capabilities.cpp` (here): wind on me and wind off me, property 0x0032 and 0x0033. 0x0032
+  = 2 is wind off me, as Midea's Lua, where midea-lan reads both flags off (C-29).
+- `midea_lan_device_ac.cpp` (here): the decoding tests of the device, the set state built from a state, and
+  the timers. The 220F4047 capture keeps the target temperature of byte 13 (C-02).
+- `tests/components/mideai_link/midea_lan_device_ac_test.cpp`: the capabilities pages, the properties asked
+  for only where the capabilities list them (midea-lan PR #111), a set state built on the one still waiting
+  (midea-local#495), and the outdoor unit's power over group 4's (midea-lan issue 318).
+- `tests/components/mideai/climate/midea_lan_device_ac_test.cpp`: leaving dry mode with fan auto (C-30),
+  the modes, presets and swing modes the capabilities give, and the temperature range.
+
+Not taken from them:
+
+- The model-keyed quirks (220F4047's C0 temperatures, 22013279's 0x7e temperatures, the Q1B and Q1F display
+  and power): they need the unit's SN8, which the UART does not give.
+- midea-lan's customize options (overriding capabilities, the power format), and the Home Assistant side
+  (attribute names, `set_attribute`, the LAN connection).
+- Setting wind on me and off me: the binary sensors show them, a switch is open (TODO.md).
+- Aux heat modes and the comfort and power saving presets as midea-lan offers them: `mideai` keeps midea's
+  presets (D-006).
+
 ## Changes from the original
 
 - midea-lan checks only that some attributes are decoded (`hasattr`). Here the value is checked, worked out
@@ -58,7 +84,6 @@ Not taken:
 - Which properties to query and when (`TestTagDatasets`, `TestFormatPropertyTags`,
   `TestCollectCapabilityProperties`, `TestPropertiesQueryExposesTags` and the batch constants). That is
   polling policy, for the device layer.
-- `device_ac_test.py` and `person_capabilities_test.py`, which test midea-lan's device layer.
 - `TestMessageA0Query` (C-25): its 0x03 queries are not what Midea sends; the appliance info query is.
 - `test_message_query_b5_electricity_reports_rate_level_count` (C-04): it reads id 0x0216 as a count of
   rate select levels. Midea's Lua and app read it as energy monitoring; rate select is id 0x0048.
@@ -71,4 +96,4 @@ Not taken:
 
 Where midea-lan disagrees with another source, the test says so in a comment starting with `CONFLICT:`.
 The conflicts are listed in `docs/CONFLICTS.md`: midea-lan is part of C-01 to C-15 and
-C-24 to C-27.
+C-24 to C-27, C-29 and C-30.

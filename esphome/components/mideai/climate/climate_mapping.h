@@ -71,6 +71,10 @@ FanMode to_fan_mode(uint8_t speed);
 climate::ClimateSwingMode to_swing_mode(uint8_t swing);
 Preset to_preset(const mideai_protocol::State &state);
 
+// Set state for a change, built on `base`: what the next set state starts from (Link::set_state_base), the state as the
+// unit reported it unless a set state still waits for its answer. Leaving dry mode sends fan auto (C-30).
+mideai_protocol::SetStateCommand to_command(const mideai_protocol::SetStateCommand &base, const Change &change);
+// The same, built on the state as the unit reported it.
 mideai_protocol::SetStateCommand to_command(const mideai_protocol::State &state, const Change &change);
 
 // The modes, presets and swing modes the unit reports (autoconf). Fan auto, low, medium and high are always

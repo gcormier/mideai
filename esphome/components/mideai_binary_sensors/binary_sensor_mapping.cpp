@@ -19,6 +19,8 @@ static constexpr uint32_t FROM_GROUP_5 = response_bit(ResponseType::RESPONSE_TYP
 // The properties response, and the acknowledgement of set properties, which the parser reports as the same
 static constexpr uint32_t FROM_PROPERTIES = response_bit(ResponseType::RESPONSE_TYPE_PROPERTIES);
 static constexpr auto SELF_CLEAN = static_cast<uint16_t>(mideai_protocol::PropertyId::PROPERTY_ID_SELF_CLEAN);
+static constexpr auto WIND_ON_ME = static_cast<uint16_t>(mideai_protocol::PropertyId::PROPERTY_ID_WIND_ON_ME);
+static constexpr auto WIND_OFF_ME = static_cast<uint16_t>(mideai_protocol::PropertyId::PROPERTY_ID_WIND_OFF_ME);
 
 struct BinarySensorInfo {
   uint32_t sources;
@@ -28,23 +30,25 @@ struct BinarySensorInfo {
 
 // By BinarySensorType
 static constexpr BinarySensorInfo BINARY_SENSORS[] = {
-    {FROM_STATE, 0},                   // error
-    {FROM_STATE, 0},                   // filter alert
-    {FROM_STATE, 0},                   // fresh air filter alert
-    {FROM_STATE, 0},                   // display
-    {FROM_STATE, 0},                   // follow me
-    {FROM_STATE, 0},                   // fahrenheit
-    {FROM_STATE, 0},                   // aux heat
-    {FROM_STATE, 0},                   // aux heat only
-    {FROM_STATE, 0},                   // purifier
-    {FROM_STATE, 0},                   // power saving
-    {FROM_STATE, 0},                   // natural wind
-    {FROM_STATE, 0},                   // dry clean
-    {FROM_STATE, 0},                   // comfort mode
-    {FROM_GROUP_1_OR_REPORT, 1},       // compressor running
-    {FROM_GROUP_2, 2},                 // water pump
-    {FROM_GROUP_5, 5},                 // defrost
-    {FROM_PROPERTIES, 0, SELF_CLEAN},  // self clean
+    {FROM_STATE, 0},                    // error
+    {FROM_STATE, 0},                    // filter alert
+    {FROM_STATE, 0},                    // fresh air filter alert
+    {FROM_STATE, 0},                    // display
+    {FROM_STATE, 0},                    // follow me
+    {FROM_STATE, 0},                    // fahrenheit
+    {FROM_STATE, 0},                    // aux heat
+    {FROM_STATE, 0},                    // aux heat only
+    {FROM_STATE, 0},                    // purifier
+    {FROM_STATE, 0},                    // power saving
+    {FROM_STATE, 0},                    // natural wind
+    {FROM_STATE, 0},                    // dry clean
+    {FROM_STATE, 0},                    // comfort mode
+    {FROM_GROUP_1_OR_REPORT, 1},        // compressor running
+    {FROM_GROUP_2, 2},                  // water pump
+    {FROM_GROUP_5, 5},                  // defrost
+    {FROM_PROPERTIES, 0, SELF_CLEAN},   // self clean
+    {FROM_PROPERTIES, 0, WIND_ON_ME},   // wind on me
+    {FROM_PROPERTIES, 0, WIND_OFF_ME},  // wind off me
 };
 static_assert(sizeof(BINARY_SENSORS) / sizeof(BINARY_SENSORS[0]) ==
                   static_cast<size_t>(BinarySensorType::BINARY_SENSOR_TYPE_COUNT),
@@ -86,6 +90,10 @@ bool binary_sensor_value(BinarySensorType type, const State &state) {
       return state.defrost;
     case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
       return state.self_clean;
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME:
+      return state.wind_on_me;
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME:
+      return state.wind_off_me;
     default:
       return false;
   }
@@ -114,6 +122,8 @@ bool binary_sensor_has_capability(BinarySensorType type) {
     case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY:
     case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
     case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME:
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME:
       return true;
     default:
       return false;
@@ -139,6 +149,11 @@ bool binary_sensor_offered(BinarySensorType type, const mideai_protocol::Capabil
       return !reported(capabilities, CapabilityId::CAPABILITY_ID_ANION) || capabilities.anion;
     case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
       return !reported(capabilities, CapabilityId::CAPABILITY_ID_SELF_CLEAN) || capabilities.self_clean;
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME:
+      // Wind on me (0x0032) and off me (0x0033), midea-lan's person capabilities
+      return !reported(capabilities, CapabilityId::CAPABILITY_ID_WIND_ON_ME) || capabilities.wind_on_me;
+    case BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME:
+      return !reported(capabilities, CapabilityId::CAPABILITY_ID_WIND_OFF_ME) || capabilities.wind_off_me;
     default:
       return true;
   }

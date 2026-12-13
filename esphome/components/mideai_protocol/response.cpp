@@ -572,6 +572,17 @@ void parse_properties(const uint8_t *payload, size_t length, State &state, const
           case PropertyId::PROPERTY_ID_SELF_CLEAN:
             state.self_clean = v != 0;
             break;
+          case PropertyId::PROPERTY_ID_WIND_ON_ME:
+            // As Midea's Lua: 1 is wind on me, 2 wind off me (units without 0x0033), 0 both off. midea-lan reads only 1
+            // (C-29). A 0x0033 later in
+            // the same answer has the last word on wind off me, as in the Lua.
+            state.wind_on_me = v == 1;
+            state.wind_off_me = v == 2;
+            break;
+          case PropertyId::PROPERTY_ID_WIND_OFF_ME:
+            // On is 1, or 2 (Midea's Lua)
+            state.wind_off_me = v != 0;
+            break;
           case PropertyId::PROPERTY_ID_DEGERMING:
             state.degerming = v > 0;
             break;

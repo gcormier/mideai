@@ -68,6 +68,7 @@ On or off: the flags the unit reports that the climate entity does not show alre
 | `water_pump` | The condensate pump runs |
 | `defrost` | The outdoor unit is defrosting |
 | `self_clean` | Self clean runs (asked for every 30 s) |
+| `wind_on_me`, `wind_off_me` | The airflow follows, or avoids, the person the unit sees; hidden on units that say they lack it |
 
 ### Buttons
 

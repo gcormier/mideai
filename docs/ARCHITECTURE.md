@@ -75,9 +75,14 @@ behaves, not ported from another library. It comes in two parts (D-020):
   echoed back at once. The dongle asks for the electronic id; the unit does not.
 - Asks for the capabilities (and the second page if there is one), then polls the state every
   `update_interval`, each group of data a sensor needs (1, 2, 3, 4, 5, 7, 11) every 30 s, one at a time
-  beside the state poll, the properties a binary sensor needs (self clean) in one properties query every 30 s,
-  and any query an entity asks for. A group, or the properties query, left unanswered three polls in a row is
-  not asked for again until the next start (`dead_group_polls`).
+  beside the state poll, the properties a binary sensor needs (self clean, wind on me and off me) in one
+  properties query every 30 s, and any query an entity asks for. A property a capability speaks for (wind on me
+  and off me) is asked for only on a unit that lists it. A group, or the properties query, left unanswered three
+  polls in a row is not asked for again until the next start (`dead_group_polls`).
+- Builds the next set state on the last one queued while it waits for its answer, else on the unit's state
+  (`set_state_base`), so two changes sent at once do not undo each other.
+- Once the unit sent its outdoor unit report (0xA5), keeps its power over group 4's; group 1 with the compressor
+  stopped sets it to 0.
 - Parses the reports the unit sends unasked (0x04: A1, A2, A3, A5, A6) into the state.
 - Keeps the current `State`, `Capabilities` and appliance info and tells the entities what changed, by the
   type of response that came in.
@@ -110,8 +115,9 @@ no logging, and no ESPHome header but the climate values the climate mapping tra
 wires the mapping to the hub. `climate/climate_mapping.h` holds plain functions
 between `State`, `Capabilities` and `SetStateCommand` on one side and ESPHome's climate values on the other.
 `MideaiClimate` only wires them up: it hears the hub's response callbacks, publishes the unit's state, and
-sends set state built from the unit's last state plus the call, so nothing else changes. Fan speeds are read
-by range, as units report speeds between midea's steps.
+sends set state built from the unit's last state (or the set state still waiting, `Link::set_state_base`) plus
+the call, so nothing else changes. Leaving dry mode sends fan auto (C-30). Fan speeds are read by range, as units
+report speeds between midea's steps.
 
 **Tests:** C++ unit tests of the mapping and of the entity against the hub and a mock UART
 (`tests/components/mideai/climate/`), pytest tests of the YAML, and YAML build tests per platform.
@@ -132,8 +138,9 @@ The binary sensors are made the same way (D-021): `mideai_binary_sensors`, also 
 binary sensor per flag the climate entity does not show already: the state's (error, filter alerts, display,
 follow me, Fahrenheit, auxiliary heat, purifier, power saving, natural wind, dry clean, comfort mode), group 1's
 (compressor running, from the frequency), group 2's (water pump), group 5's (defrosting) and the properties'
-(self clean). `binary_sensor_mapping.h` says for each which flag it shows, which responses carry it and which
-group or property it needs.
+(self clean, wind on me and off me). `binary_sensor_mapping.h` says for each which flag it shows, which responses
+carry it and which group or property it needs. Wind on me and off me are hidden when the unit says it lacks
+them (`binary_sensor_offered`, D-023).
 A binary sensor sends only what changed by itself, so it is handed every response that carries its flag.
 
 The buttons are made the same way: `mideai_buttons` makes one per action. Self clean: the hub sends set

@@ -145,6 +145,9 @@ Rules:
 - **Attribution:** every source has a `<source>.md` naming the project, its URL, the commit the tests were
   taken from, and its license. Every file derived from a source says so in a header comment. Copyright notices
   required by a source's license are kept in the repository's `THIRD_PARTY_NOTICES.md`.
+- **Device tests:** a source's tests of its device layer go to the test folder of the `mideai` layer doing the
+  same job (`tests/components/mideai_link/`, `tests/components/mideai/`), with the same prefix; the source's
+  `<source>.md` stays in `tests/components/mideai_protocol/` and lists them.
 - **What is taken:** frame byte sequences and the values they should decode to or be built from, as table-driven
   C++ tests. Test code is rewritten in C++ and not translated line by line.
 - **Community traces:** traces are taken wherever they are found: issues, pull requests, forums, other
@@ -454,7 +457,8 @@ attempts. Capabilities not known by then (no capabilities answer, the start-up n
 - **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
   says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
   setpoint (0x021F as 0), the self clean binary sensor (0x0039), the purifier (0x021E, as msmart-ng's purifier)
-  and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng). Only
+  and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng), and wind
+  on me and off me (0x0032, 0x0033; the link asks for them only where offered). Only
   where we are confident: the rest stays, data shown too often being better than data missing.
 
 **Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at

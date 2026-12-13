@@ -124,7 +124,7 @@ void MideaiClimate::control(const ClimateCall &call) {
   } else {
     change.preset = call.get_preset();
   }
-  if (!this->parent_->set_state(to_command(this->parent_->link().state(), change)))
+  if (!this->parent_->set_state(to_command(this->parent_->link().set_state_base(), change)))
     ESP_LOGW(TAG, "Request queue full, change not sent");
 }
 

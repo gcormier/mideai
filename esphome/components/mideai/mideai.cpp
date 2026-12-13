@@ -183,7 +183,7 @@ bool Mideai::reset_filter() {
     ESP_LOGW(TAG, "Filter not reset: the unit's state is not known yet");
     return false;
   }
-  mideai_protocol::SetStateCommand command = mideai_protocol::SetStateCommand::from_state(this->link_.state());
+  mideai_protocol::SetStateCommand command = this->link_.set_state_base();
   command.filter_reset = true;
   if (!this->set_state(command)) {
     ESP_LOGW(TAG, "Filter not reset: the request queue is full");

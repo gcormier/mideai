@@ -12,10 +12,10 @@
 
 namespace esphome::mideai_binary_sensors {
 
-// The flags the climate entity does not show already (power, turbo, eco, sleep and freeze protection are its
-// mode and presets), from the responses the link receives. Left out: smart dry (the humidity setpoint, a
-// sensor), smart eye (only in unrequested reports) and the flags of the sub-protocol, which the link does not
-// query. Of the properties, only self clean so far.
+// The flags the climate entity does not show already (power, turbo, eco, sleep and freeze protection are its mode and
+// presets), from the responses the link receives. Left out: smart dry (the humidity setpoint, a sensor), smart eye
+// (only in unrequested reports) and the flags of the sub-protocol, which the link does not query. Of the properties:
+// self clean, and wind on me and off me.
 enum class BinarySensorType : uint8_t {
   // The state, polled every update_interval
   BINARY_SENSOR_TYPE_ERROR = 0,  // the error code is not 0
@@ -39,6 +39,10 @@ enum class BinarySensorType : uint8_t {
   BINARY_SENSOR_TYPE_DEFROST,
   // Properties: self clean (0x0039) runs
   BINARY_SENSOR_TYPE_SELF_CLEAN,
+  // Properties: the airflow follows (0x0032) or avoids (0x0033) the person the unit sees. Asked for only
+  // on units that list them in their capabilities (midea-lan PR #111: some units reset on ids they lack).
+  BINARY_SENSOR_TYPE_WIND_ON_ME,
+  BINARY_SENSOR_TYPE_WIND_OFF_ME,
   BINARY_SENSOR_TYPE_COUNT,
 };
 
