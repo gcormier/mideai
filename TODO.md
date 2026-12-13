@@ -10,17 +10,12 @@
 
 ## Features
 
-- A "reset filter" button, like self clean, offered when capability 0x0217 lists a filter reminder. Midea's
-  Lua resets the filter with set state byte 10 bit 7 (`common_filter_reset`), and the fresh air filter with
-  byte 22 bit 3 (`fresh_filter_reset`). midea-local does the same (`MessageGeneralSet.reset_filter`, commit
-  `b8fc9b1`), and node-mideahvac names byte 10 bit 7 `cleanFanTime`, set when the filter warning is
-  acknowledged. node-mideahvac names byte 22 bit 3 `windBlowing`, so send only byte 10 until a capture shows
-  byte 22. Tests first: midea-local's reset bits in `test_message_general_set`, as `midea_local_*` (D-013).
-  Then check on a unit with the filter alert on that it clears. Not taken from midea-local, as no other
-  source and not Midea's Lua has them, and its tests are synthetic: the reset through set properties (0x00B8,
-  0x003D, 0x0085, 0x00CC), the sub-protocol reset (`AB`, `C0 01`), and reading property 0x003D (5 bytes,
-  the last the filter full flag) in the properties response. Midea's Lua reads the filter from 0x0409
-  (level and value) instead; `filter_alert` stays from the state.
+- Hide the other entities a unit does not offer, as the buttons are (D-023): `add_entity_condition` takes any
+  entity. For each sensor and binary sensor, find the capability that offers it, if any, and hide it on units
+  without: for example the humidity setpoint (0x021F, target humidity) and the self clean binary sensor
+  (0x0039). Check each against Midea's Lua before trusting the capability; the energy sensors (0x0216) wait
+  for the group 4 items below. Entities no capability speaks for
+  (most group data) stay, and a dead group leaves them unknown.
 
 - `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
   power sensors. Remove it, or say why it stays.

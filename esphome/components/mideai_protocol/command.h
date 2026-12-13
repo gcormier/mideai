@@ -260,6 +260,9 @@ struct SetStateCommand {
   bool dry{false};
   bool natural_wind{false};
   bool comfort_mode{false};
+  // Byte 10 bit 7: clears the unit's filter reminder (Midea's Lua `common_filter_reset`, midea-local,
+  // node-mideahvac's `cleanFanTime`). Never read back: from_state leaves it off.
+  bool filter_reset{false};
   Frame to_frame(uint8_t message_id) const;
 
   // Everything as the unit last reported it (D-018), so a set state changes only what its sender changes.

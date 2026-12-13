@@ -6,10 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <utility>
+#include <vector>
 
 #include "esphome/components/mideai_link/link.h"
 #include "esphome/components/uart/uart.h"
 #include "esphome/core/component.h"
+#include "esphome/core/entity_base.h"
 #include "esphome/core/helpers.h"
 
 namespace esphome::mideai {
@@ -20,6 +23,14 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   void loop() override;
   void dump_config() override;
   float get_setup_priority() const override;
+  // Holds the boot until the start-up is done, so the entities the unit does not offer are hidden before the API
+  // and MQTT list them (EntityBase::set_internal). At most CAPABILITIES_WAIT_MS; not at all without
+  // start_on_boot.
+  bool can_proceed() override;
+
+  // The longest the boot waits for the unit's capabilities. A silent unit ends the start-up sooner: every
+  // request is given up after its attempts.
+  static constexpr uint32_t CAPABILITIES_WAIT_MS = 10000;
 
   void set_timeout(uint32_t timeout_ms);
   void set_frame_gap(uint32_t frame_gap_ms);
@@ -55,6 +66,13 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   // Starts the unit's self clean (property 0x0039 set to 1). Only on a unit whose capabilities list it, so not
   // before they are known. False, with a warning, when it is not sent.
   bool start_self_clean();
+  // Clears the unit's filter reminder: set state as the unit last reported it, with byte 10 bit 7 (C-28). Only on
+  // a unit whose capabilities list a filter reminder, once its state is known. False, with a warning, when it is
+  // not sent.
+  bool reset_filter();
+  // An entity shown only on units whose capabilities offer it: `supported` decides once, at boot, when
+  // can_proceed lets the boot go on. Unknown capabilities (no answer, or no start_on_boot) hide it. Before setup.
+  void add_entity_condition(EntityBase *entity, std::function<bool(const mideai_protocol::Capabilities &)> supported);
   // The entities hear here what a frame from the unit changed; the shell does not know them (D-020).
   void add_on_response_callback(std::function<void(mideai_protocol::ResponseType)> &&callback) {
     this->response_callbacks_.add(std::move(callback));
@@ -78,6 +96,11 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   // The dead groups already logged
   uint16_t dead_groups_logged_{0};
   bool properties_dead_logged_{false};
+  // When setup ran, for CAPABILITIES_WAIT_MS
+  uint32_t setup_at_{0};
+  std::vector<std::pair<EntityBase *, std::function<bool(const mideai_protocol::Capabilities &)>>> entity_conditions_;
+  bool entities_decided_{false};
+  uint8_t entities_hidden_{0};
   CallbackManager<void(mideai_protocol::ResponseType)> response_callbacks_;
 };
 

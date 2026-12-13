@@ -73,7 +73,12 @@ On or off: the flags the unit reports that the climate entity does not show alre
 
 | Button | What |
 | ------ | ---- |
-| `self_clean` | Starts self clean, on units whose capabilities list it (otherwise a warning in the log) |
+| `self_clean` | Starts self clean |
+| `filter_reset` | Clears the unit's filter reminder |
+
+A button is shown only on units whose capabilities offer it: self clean (capability 0x0039) and a filter reminder
+(0x0217). To know which, `mideai` waits at boot until the unit has sent its capabilities, a few seconds and at
+most 10, before Wi-Fi starts. With `start_on_boot: false` it does not wait, and the buttons are hidden.
 
 ## Using it
 
@@ -200,7 +205,7 @@ This component stands on years of reverse engineering by other people. Thank you
 [midea_ac_lan](https://github.com/wuwentao/midea_ac_lan), Wentao Wu's Home Assistant integration on midea-lan,
 is the source of real group 5 frames from two units, thanked here with midea-lan.
 [midea-local](https://github.com/chemelli74/midea-local), thanked above with midea-lan, was read for the frame
-header (C-17); its own tests are not ported yet.
+header (C-17), and its filter reset test is ported; the rest of its tests are in midea-lan.
 
 Open work is listed in [TODO.md](TODO.md).
 

@@ -15,6 +15,7 @@ static const char *const TAG = "mideai";
 static constexpr size_t READ_CHUNK = 64;
 
 void Mideai::setup() {
+  this->setup_at_ = App.get_loop_component_start_time();
   this->link_.configure(this->config_);
   if (this->start_on_boot_)
     this->start();
@@ -53,9 +54,42 @@ void Mideai::dump_config() {
     ESP_LOGCONFIG(TAG, "  Group polling: 0x%04X", this->config_.poll_groups);
   if (this->config_.poll_properties.count != 0)
     ESP_LOGCONFIG(TAG, "  Properties polled: %u", this->config_.poll_properties.count);
+  if (this->entities_hidden_ != 0)
+    ESP_LOGCONFIG(TAG, "  Entities hidden (not offered by the unit): %u", this->entities_hidden_);
 }
 
 float Mideai::get_setup_priority() const { return setup_priority::DATA; }
+
+bool Mideai::can_proceed() {
+  if (this->entities_decided_)
+    return true;
+  const uint32_t waited = App.get_loop_component_start_time() - this->setup_at_;
+  if (this->start_on_boot_ && !this->entity_conditions_.empty() && !this->link_.started() &&
+      waited < CAPABILITIES_WAIT_MS)
+    return false;
+  this->entities_decided_ = true;
+  const mideai_protocol::Capabilities &capabilities = this->link_.capabilities();
+  for (auto &[entity, supported] : this->entity_conditions_) {
+    if (supported(capabilities))
+      continue;
+    entity->set_internal(true);
+    this->entities_hidden_++;
+    ESP_LOGD(TAG, "'%s' hidden: the unit does not offer it", LOG_STR_ARG(entity->get_log_name()));
+  }
+  if (!this->entity_conditions_.empty()) {
+    ESP_LOGI(TAG, "%u of %u entities hidden: the unit does not offer them%s", this->entities_hidden_,
+             static_cast<unsigned>(this->entity_conditions_.size()),
+             this->link_.started() ? "" : " (capabilities not known)");
+  }
+  this->entity_conditions_.clear();
+  this->entity_conditions_.shrink_to_fit();
+  return true;
+}
+
+void Mideai::add_entity_condition(EntityBase *entity,
+                                  std::function<bool(const mideai_protocol::Capabilities &)> supported) {
+  this->entity_conditions_.emplace_back(entity, std::move(supported));
+}
 
 void Mideai::set_timeout(uint32_t timeout_ms) { this->config_.timeout_ms = timeout_ms; }
 void Mideai::set_frame_gap(uint32_t frame_gap_ms) { this->config_.frame_gap_ms = frame_gap_ms; }
@@ -132,6 +166,26 @@ bool Mideai::start_self_clean() {
     return false;
   }
   ESP_LOGI(TAG, "Starting self clean");
+  return true;
+}
+
+bool Mideai::reset_filter() {
+  if (!this->link_.capabilities().filter_reminder()) {
+    ESP_LOGW(TAG, "Filter not reset: the unit does not list a filter reminder in its capabilities, or they are not "
+                  "known yet");
+    return false;
+  }
+  if (!this->link_.state_known()) {
+    ESP_LOGW(TAG, "Filter not reset: the unit's state is not known yet");
+    return false;
+  }
+  mideai_protocol::SetStateCommand command = mideai_protocol::SetStateCommand::from_state(this->link_.state());
+  command.filter_reset = true;
+  if (!this->set_state(command)) {
+    ESP_LOGW(TAG, "Filter not reset: the request queue is full");
+    return false;
+  }
+  ESP_LOGI(TAG, "Resetting the filter reminder");
   return true;
 }
 

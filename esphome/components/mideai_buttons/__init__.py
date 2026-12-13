@@ -16,17 +16,23 @@ mideai_buttons_ns = cg.esphome_ns.namespace("mideai_buttons")
 MideaiButton = mideai_buttons_ns.class_("MideaiButton", button.Button)
 ButtonType = mideai_buttons_ns.enum("ButtonType", is_class=True)
 
-# key: (ButtonType, schema). Self clean is sent only to a unit whose capabilities list it.
+# key: (ButtonType, schema). Each is shown only on a unit whose capabilities offer it (button_mapping.cpp): the
+# hub waits for them at boot and hides the others.
 BUTTONS = {
     "self_clean": (
         ButtonType.BUTTON_TYPE_SELF_CLEAN,
         button.button_schema(MideaiButton, icon="mdi:broom"),
+    ),
+    "filter_reset": (
+        ButtonType.BUTTON_TYPE_FILTER_RESET,
+        button.button_schema(MideaiButton, icon="mdi:air-filter"),
     ),
 }
 
 # key: (default name, enabled in Home Assistant by default)
 DEFAULTS = {
     "self_clean": ("Start self clean", True),
+    "filter_reset": ("Reset filter reminder", True),
 }
 
 
@@ -66,3 +72,4 @@ async def to_code_for_hub(hub, config):
         var = await button.new_button(config[CONF_BUTTONS][key])
         cg.add(var.set_parent(hub))
         cg.add(var.set_type(button_type))
+        cg.add(var.show_only_when_supported())

@@ -45,6 +45,7 @@ Status: **open** (undecided), **decided** (a decision, a default or an option, i
 | [C-25](#c-25) | A0 queries: frame type 0xA0 or a 0x03 query | decided: frame type 0xA0, short and long |
 | [C-26](#c-26) | Display toggle: byte 1 and the beep | decided: `41 61`, no beep option |
 | [C-27](#c-27) | State response: payload length for target humidity | decided: 21, as smart dry and Midea's Lua |
+| [C-28](#c-28) | Set state byte 22 bit 3: fresh air filter reset or not | decided: not sent for a filter reset |
 
 ## Responses
 
@@ -437,6 +438,19 @@ needs 21.
   needs one byte past each field it reads. midea-lan reads smart dry, byte 19, from 22 bytes counting the
   CRC-8, so 21 here.
 - Decided: 21.
+
+### C-28
+
+**Set state byte 22 bit 3: fresh air filter reset or not.** midea-local sets it with byte 10 bit 7 to reset the
+filter (`fresh_filter_reset`). midea-lan reads and writes it as independent aux heat, and node-mideahvac names it
+`windBlowing`.
+
+- Tests: `MideaLocalSetStateTest.FilterReset`, `MideaLanSetStateTest.AllFields`.
+- Midea's 2024 Lua writes both into it: `fresh_filter_reset` (0x08) and `independent_ptc`. Byte 10 bit 7
+  (`common_filter_reset`) is the filter reset in Midea's Lua and midea-local, and node-mideahvac's
+  `cleanFanTime`, set when the filter warning is acknowledged.
+- Decided: the filter reset sends only byte 10 bit 7. Byte 22 bit 3 stays independent aux heat, as the unit
+  reported it. A unit with a fresh air filter would show whether it needs byte 22 (docs/devices.md).
 
 ## Framing
 

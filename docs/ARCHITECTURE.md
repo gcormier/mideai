@@ -136,9 +136,11 @@ follow me, Fahrenheit, auxiliary heat, purifier, power saving, natural wind, dry
 group or property it needs.
 A binary sensor sends only what changed by itself, so it is handed every response that carries its flag.
 
-The buttons are made the same way: `mideai_buttons` makes one per action. The only one so far starts self clean:
-the hub sends set properties with self clean (0x0039) on, as midea-lan and msmart-ng do, only when the
-capabilities list it, and the self clean binary sensor shows whether it runs.
+The buttons are made the same way: `mideai_buttons` makes one per action. Self clean: the hub sends set
+properties with self clean (0x0039) on, as midea-lan and msmart-ng do, and the self clean binary sensor shows
+whether it runs. Filter reset: the hub sends set state as the unit last reported it, with byte 10 bit 7 (C-28).
+Each button is shown only when the capabilities offer it (`button_supported`): the hub holds the boot until
+the start-up is done and hides the others (D-023).
 Tests with the shell's, in `tests/components/mideai/`, since the hub loads them.
 
 ## 4. Configuration layer

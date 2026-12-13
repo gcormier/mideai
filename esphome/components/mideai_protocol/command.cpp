@@ -259,7 +259,8 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   body[8] = (this->follow_me ? 0x80 : 0) | (this->turbo ? 0x20 : 0) | (this->power_saving ? 0x08 : 0);
   body[9] = (this->eco ? 0x80 : 0) | (this->purifier ? 0x20 : 0) | (this->force_aux_heat ? 0x10 : 0) |
             (this->aux_heat ? 0x08 : 0) | (this->dry ? 0x04 : 0) | (this->smart_eye ? 0x01 : 0);
-  body[10] = (this->fahrenheit ? 0x04 : 0) | (this->turbo ? 0x02 : 0) | (this->sleep ? 0x01 : 0);
+  body[10] = (this->filter_reset ? 0x80 : 0) | (this->fahrenheit ? 0x04 : 0) | (this->turbo ? 0x02 : 0) |
+             (this->sleep ? 0x01 : 0);
   body[17] = this->natural_wind ? 0x40 : 0;
   // Byte 19 (C-24), as Midea's 2024 Lua plugin builds it. UNTESTED: none of our units can show the difference,
   // and we are not sure this is right.
@@ -281,6 +282,7 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   if (this->operational_mode == 3 || this->operational_mode == 6)
     body[19] = this->target_humidity & 0x7F;
   body[21] = this->freeze_protection ? 0x80 : 0;
+  // Bit 3 is also the fresh air filter reset in Midea's Lua and midea-local, not sent (C-28)
   body[22] = (this->independent_aux_heat ? 0x08 : 0) | (this->comfort_mode ? 0x01 : 0);
   return build_command_frame(FrameType::FRAME_TYPE_CONTROL, body.data(), body.size(), message_id);
 }

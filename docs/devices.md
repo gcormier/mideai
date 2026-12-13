@@ -26,5 +26,10 @@ check. If you have one, please open an issue.
 - A unit with lower louvres (a second, lower horizontal swing) or humidity sensing (a target humidity in dry
   or smart dry mode). They would settle what set state byte 19 should be (C-24 in
   [CONFLICTS.md](CONFLICTS.md)).
+- A unit that reminds of the filter (capability 0x0217, `filter_reminder` in the capabilities log), to try
+  the `filter_reset` button: does the reminder clear? `mideai` sends set state byte 10 bit 7, as Midea's own
+  code does; neither of our units has the capability, so the button is hidden on both. Most of what we built
+  from Midea's code and the other projects worked on the first try, so we are hopeful. A unit with a fresh air
+  filter would also show whether that filter needs byte 22 as well (C-28).
 - A four-way cassette unit, whose louvres (guide strips) can be set one by one. `mideai` reads their state
   but does not support them yet (C-08).
