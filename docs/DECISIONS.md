@@ -135,7 +135,7 @@ or removed on its own:
 | `msmart-ng` (`mill1000/midea-msmart`) | `msmart_ng` | MIT |
 | `midea-lan` (`wuwentao/midea-lan`), which continues `midea-local` | `midea_lan` | MIT |
 | `node-mideahvac` (`reneklootwijk/node-mideahvac`) | `node_mideahvac` | MIT |
-| `midea-local` (`chemelli74/midea-local`), planned: only its filter reset tests, the rest is in midea-lan (compared at `1a3b82b`) | `midea_local` | MIT |
+| `midea-local` (`chemelli74/midea-local`): only its filter reset, the rest is in midea-lan | `midea_local` | MIT |
 | `midea_ac_lan` (`wuwentao/midea_ac_lan`) | `midea_ac_lan` | MIT |
 | Traces shared by the community: in issues and pull requests, or in their own analyses | `community_traces` | per trace, see below |
 | Logs captured by the maintainer | `own_captures` | same as this repository |
@@ -405,7 +405,7 @@ YAML would only add a second place to decide what Home Assistant already decides
 about 6 frames every 30 s; a group the unit does not answer costs 3 attempts of a timeout each, which is why it
 is dropped. Which groups a unit answers is not in the capabilities, so it is found out by asking.
 
-**What it costs:** RAM for 28 sensors, 17 binary sensors and a button on every unit, about 2 to 3 KB (an ESP8266 build stays near 40 %), and
+**What it costs:** RAM for 28 sensors, 17 binary sensors and two buttons on every unit, about 2 to 3 KB (an ESP8266 build stays near 40 %), and
 sensors that stay unknown on units without the value. `midea` lists each sensor in the YAML; this is one of the
 places where `mideai`'s YAML differs.
 
@@ -439,3 +439,40 @@ in its repository. Where gtest needs a name ESPHome's naming rules refuse (`Prin
 
 **Not checked:** the Python side. The shell's `__init__.py` imports the entity components, which is the one
 dependency that points up, as D-021 needs.
+
+## D-023: Entities a unit does not offer are hidden, decided at boot
+
+An entity can name what it needs from the unit's capabilities (`Mideai::add_entity_condition`). The hub then
+holds the boot (`can_proceed`) until the link's start-up is done, the capabilities included, and hides every
+entity whose condition fails (`EntityBase::set_internal`): Home Assistant never sees it. The boot waits at most
+`CAPABILITIES_WAIT_MS` (10 s); a silent unit ends the start-up sooner, as each request is given up after its
+attempts. Capabilities not known by then, or `start_on_boot: false`, hide every entity with a condition. So far
+the buttons have one: self clean (0x0039) and filter reset (a filter reminder, 0x0217).
+
+**Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at
+worst. ESPHome tells Home Assistant which entities there are once, when it connects, and an entity can only be
+hidden before that: `set_internal` documents that it must be decided during setup, and suggests holding setup
+with `can_proceed()` for an answer from a device handshake. Remembering the capabilities in flash would avoid
+the wait but show a change only after the next reboot.
+
+**What it costs:** Wi-Fi, and with it the API, starts a few seconds later, the length of the start-up (about
+2 to 3 s on our units, at most 10 s). Entities are decided once per boot: a unit that sends its capabilities
+too late keeps them hidden until the next boot, and the log says so (`capabilities not known`).
+
+## D-024: We support every device that speaks the Midea protocol, and aim for all its features
+
+`mideai` is not written for one model or one brand. Any air conditioner that speaks the Midea UART protocol
+(Midea itself and the many brands that build on it) is in scope, and for each we aim to offer every feature
+the unit has. The capabilities decide what a unit gets (D-023); a feature is never left out because we have
+not seen it on a particular model.
+
+Some features can only be added once there are real traces from a unit that has them: what the bytes mean, or
+whether a unit takes a command at all, cannot be settled from other projects' code (D-017). Until then such a
+feature is listed in `TODO.md` as open, and a unit that has it is welcome to send its frames (see
+`docs/CAPTURING.md`).
+
+**Why:** the protocol is shared, but units differ in what they offer and how they answer, and no one has every
+model. Aiming at all of them, and asking owners for traces, is how the coverage grows without guessing.
+
+**What it costs:** features we cannot verify wait, and some are missing for a while on some units. That is
+better than a guess that sends a wrong command to a real aircon.
