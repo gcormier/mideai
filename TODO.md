@@ -112,8 +112,6 @@
 
 - Check the contributing standards again: https://developers.esphome.io/contributing/code/
 
-- Review the layer abstractions, and make sure they are enforced via linting.
-
 - announce broadly
   . reddit
   . discord
