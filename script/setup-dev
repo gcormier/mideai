@@ -36,4 +36,8 @@ done
 ln -sfn "$dev/tests/test_build_components" "$root/tests/test_build_components"
 # The hub's YAML tests (pytest, ESPHome's component_tests)
 ln -sfn "$root/tests/component_tests/mideai" "$dev/tests/component_tests/mideai"
+# ESPHome's clang-format and clang-tidy configs at our root (gitignored), so any clang-format run here, by hand,
+# an editor or a hook, finds ESPHome's style and not clang-format's 80-column fallback
+ln -sfn "$dev/.clang-format" "$root/.clang-format"
+ln -sfn "$dev/.clang-tidy" "$root/.clang-tidy"
 echo "Ready. Run script/test to run the unit tests."

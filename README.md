@@ -168,6 +168,7 @@ Needs `git` and [`uv`](https://docs.astral.sh/uv/).
 script/setup-dev   # clone ESPHome into .esphome-dev/ and link this repository's files into it
 script/test        # build and run the C++ unit tests with ESPHome's runner
 script/coverage    # the same tests, measured: fails below 100% of lines and branches
+script/format      # format C++ and Python as script/lint checks it: use this, not clang-format by hand
 script/lint        # ruff and clang-format, using ESPHome's configs, and the layer rules (script/check_layers.py)
 script/clang-tidy  # clang-tidy with ESPHome's checks, after script/test
 ```
