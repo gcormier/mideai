@@ -18,6 +18,8 @@ projects and real units) is in [docs/APPROACH.md](docs/APPROACH.md). Units known
 - all sensor data available (see below)
 - Self clean: start it from Home Assistant with a button, and see when it runs
 - Feed any room temperature to the aircon - they run more efficiently, the room actually gets to the desired temperature, and the compressor runs more steadily. It's called "Follow me" support, and this component can do it via the dongle, no infrared necessary!
+- Support for the full temperature range, down to 16 °C where the unit allows it
+- Anything missing? Create an issue!
 
 ### Sensors
 
