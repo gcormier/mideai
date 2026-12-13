@@ -80,6 +80,7 @@
   while on or only while off, and how to stop it (set state off, or 0x0039 = 0). Keep the frames as tests.
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
+- show start_mideai button only if boot_on_startup is false
 
 ## Stretch goals
 
