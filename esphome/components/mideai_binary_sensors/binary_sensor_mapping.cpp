@@ -21,30 +21,30 @@ static constexpr uint32_t FROM_PROPERTIES = response_bit(ResponseType::RESPONSE_
 static constexpr auto SELF_CLEAN = static_cast<uint16_t>(mideai_protocol::PropertyId::PROPERTY_ID_SELF_CLEAN);
 
 struct BinarySensorInfo {
-  uint8_t group;
   uint32_t sources;
+  uint8_t group;
   uint16_t property{0};
 };
 
 // By BinarySensorType
 static constexpr BinarySensorInfo BINARY_SENSORS[] = {
-    {0, FROM_STATE},                   // error
-    {0, FROM_STATE},                   // filter alert
-    {0, FROM_STATE},                   // fresh air filter alert
-    {0, FROM_STATE},                   // display
-    {0, FROM_STATE},                   // follow me
-    {0, FROM_STATE},                   // fahrenheit
-    {0, FROM_STATE},                   // aux heat
-    {0, FROM_STATE},                   // aux heat only
-    {0, FROM_STATE},                   // purifier
-    {0, FROM_STATE},                   // power saving
-    {0, FROM_STATE},                   // natural wind
-    {0, FROM_STATE},                   // dry clean
-    {0, FROM_STATE},                   // comfort mode
-    {1, FROM_GROUP_1_OR_REPORT},       // compressor running
-    {2, FROM_GROUP_2},                 // water pump
-    {5, FROM_GROUP_5},                 // defrost
-    {0, FROM_PROPERTIES, SELF_CLEAN},  // self clean
+    {FROM_STATE, 0},                   // error
+    {FROM_STATE, 0},                   // filter alert
+    {FROM_STATE, 0},                   // fresh air filter alert
+    {FROM_STATE, 0},                   // display
+    {FROM_STATE, 0},                   // follow me
+    {FROM_STATE, 0},                   // fahrenheit
+    {FROM_STATE, 0},                   // aux heat
+    {FROM_STATE, 0},                   // aux heat only
+    {FROM_STATE, 0},                   // purifier
+    {FROM_STATE, 0},                   // power saving
+    {FROM_STATE, 0},                   // natural wind
+    {FROM_STATE, 0},                   // dry clean
+    {FROM_STATE, 0},                   // comfort mode
+    {FROM_GROUP_1_OR_REPORT, 1},       // compressor running
+    {FROM_GROUP_2, 2},                 // water pump
+    {FROM_GROUP_5, 5},                 // defrost
+    {FROM_PROPERTIES, 0, SELF_CLEAN},  // self clean
 };
 static_assert(sizeof(BINARY_SENSORS) / sizeof(BINARY_SENSORS[0]) ==
                   static_cast<size_t>(BinarySensorType::BINARY_SENSOR_TYPE_COUNT),

@@ -155,12 +155,11 @@ SetStateCommand to_command(const State &state, const Change &change) {
     command.eco = command.turbo = command.sleep = command.freeze_protection = false;
     if (change.custom_preset != nullptr) {
       command.freeze_protection = true;
-    } else if (*change.preset == CLIMATE_PRESET_ECO) {
-      command.eco = true;
-    } else if (*change.preset == CLIMATE_PRESET_BOOST) {
-      command.turbo = true;
-    } else if (*change.preset == CLIMATE_PRESET_SLEEP) {
-      command.sleep = true;
+    } else {
+      ClimatePreset preset = change.preset.value_or(CLIMATE_PRESET_NONE);
+      command.eco = preset == CLIMATE_PRESET_ECO;
+      command.turbo = preset == CLIMATE_PRESET_BOOST;
+      command.sleep = preset == CLIMATE_PRESET_SLEEP;
     }
   }
   return command;

@@ -91,11 +91,8 @@ std::optional<uint8_t> decode_property(PropertyId id, const uint8_t *data, size_
       return data[0] != 0;
     case PropertyId::PROPERTY_ID_BREEZE_AWAY:
       return data[0] == 2;
-    case PropertyId::PROPERTY_ID_CASCADE:
-      // wind around, wind around up and down
-      return data[0] ? data[1] : 0;
-    case PropertyId::PROPERTY_ID_FRESH_AIR:
-      // power, fan speed, fixed 0xFF
+    case PropertyId::PROPERTY_ID_CASCADE:    // wind around, wind around up and down
+    case PropertyId::PROPERTY_ID_FRESH_AIR:  // power, fan speed, fixed 0xFF
       return data[0] ? data[1] : 0;
     case PropertyId::PROPERTY_ID_IECO:
       // number, switch

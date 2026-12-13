@@ -12,9 +12,16 @@ tests first, and its tests fail until it is implemented (D-020).
 - Port the real frames from midea_ac_lan (group 5 diagnostics, follow me in the state response).
 - Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
   device layer.
+- clang-tidy the tests too (`script/clang-tidy tests/components/...`): their findings are gtest's macros
+  (`goto`, globals), the name `PrintTo` gtest needs, and a few of their own (braces, `emplace_back`, naming in
+  `link_polling_test.cpp` and `mideai_climate_test.cpp`, a duplicate include in `msmart_ng_state_response.cpp`).
+  Turn off the checks gtest trips for the tests, then fix the rest (D-022).
   
 
 ## Features
+
+- `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
+  power sensors. Remove it, or say why it stays.
 
 - The climate entity offers fan only and sleep only when the YAML lists them: the capabilities have no entry
   for either. Every unit has fan only (midea's users list it); find out whether sleep can be told from the

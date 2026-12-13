@@ -21,5 +21,7 @@ jobs:
         run: script/lint
       - name: C++ unit tests
         run: script/test
+      - name: clang-tidy, with ESPHome's checks (needs the unit test build)
+        run: script/clang-tidy
       - name: Coverage, 100% of lines and branches (D-019)
         run: script/coverage

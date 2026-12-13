@@ -34,9 +34,10 @@ static ResponseType parse_group(FrameType frame_type, const uint8_t *payload, si
                                 const ParseOptions &options);
 
 static bool is_one_of(uint8_t value, std::initializer_list<uint8_t> values) {
-  for (uint8_t v : values)
+  for (uint8_t v : values) {
     if (v == value)
       return true;
+  }
   return false;
 }
 
@@ -816,7 +817,7 @@ void parse_sub_protocol(const uint8_t *payload, size_t length, State &state) {
     state.aux_heat = data[1] & 0x40;
     state.sleep = data[2] & 0x80;
     state.operational_mode = 0;
-    for (uint8_t i = 0; i < sizeof(MODES); i++) {
+    for (size_t i = 0; i < sizeof(MODES); i++) {
       if (MODES[i] == data[5] + 1) {
         state.operational_mode = i;
         break;

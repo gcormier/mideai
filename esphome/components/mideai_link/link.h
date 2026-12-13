@@ -210,7 +210,7 @@ class Link {
   // The partial frame has had no new byte for line_quiet_ms: search it for frames, then drop it.
   void give_up_partial_frame_(uint32_t now);
   // Whether `elapsed` ms have passed since `since`, written to work across the clock's wrap.
-  static bool passed_(uint32_t now, uint32_t since, uint32_t elapsed) { return now - since >= elapsed; }
+  static bool passed(uint32_t now, uint32_t since, uint32_t elapsed) { return now - since >= elapsed; }
   NetworkStatusCommand network_status_(bool answer) const;
   // The follow me request due, if any (C-22).
   bool next_follow_me_request_(uint32_t now, Request &request);

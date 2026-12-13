@@ -1,15 +1,19 @@
 # Architecture
 
-`mideai` is built in layers. Each layer uses only the layer below it, and each is tested on its own. The
-reasons are in [DECISIONS.md](DECISIONS.md): D-005 and D-015 (protocol layer), D-014 (frame reading), D-018 (how the
-device talks to the unit), D-020 (the device layer's core and shell) and D-006 (`midea` and the YAML).
+`mideai` is built in layers, and each is tested on its own. A layer may use any layer below it, not only the
+one right below: the entities read the protocol's `State` and `Capabilities` and build its `SetStateCommand`,
+and they read the unit's state from the device core through the shell (`parent_->link().state()`). The
+protocol's types are what the layers pass to each other. A layer never uses one above it, nor one beside it: an
+entity does not use another entity. The reasons are in [DECISIONS.md](DECISIONS.md): D-005 and D-015 (protocol
+layer), D-014 (frame reading), D-018 (how the device talks to the unit), D-020 (the device layer's core and
+shell), D-006 (`midea` and the YAML) and D-022 (how the layers are checked).
 
 ```
   YAML configuration
           |
   4. Configuration     Python: schema, validation, code generation
           |
-  3. Entities          climate entity, sensors, switches, actions
+  3. Entities          climate entity, sensors, binary sensors, buttons
           |
   2. Device            shell: UART, loop clock, logging (mideai)
                        core: frame reading, request sequence, timing (mideai_link)
@@ -90,14 +94,18 @@ clock (`LoopBlockingGuard`), as ESPHome's ld2450 tests do. Line and branch cover
 ## 3. Entity layer
 
 **What it is:** what the user sees in Home Assistant. Maps `State` and `Capabilities` to the ESPHome
-climate entity (modes, fan modes, swing modes, presets, custom presets and fan modes), to sensors (outdoor
-temperature, power, humidity) and to actions (`mideai.follow_me`, `mideai.display_toggle`, ...). Turns user
-requests into commands for the device layer.
+climate entity (modes, fan modes, swing modes, presets, custom presets and fan modes), to sensors, binary
+sensors and buttons. Turns user requests into commands for the device layer. Follow me is not an action but
+the climate entity's `external_sensor`: the entity hands its temperature to the hub. The only actions are the
+hub's raw ones (`mideai.raw_frame`, `mideai.raw_query`) and `mideai.start`.
 
 **Rules:** behaves like `midea` for every mode, preset and action `midea` has (D-006). New features are
 additions.
 
-**How:** the climate entity is split like the device layer. `climate/climate_mapping.h` holds plain functions
+**How:** each entity is split like the device layer. Its mapping (`climate/climate_mapping.h`,
+`sensor_mapping.h`, `binary_sensor_mapping.h`) is plain functions over the protocol's types: no shell, no core,
+no logging, and no ESPHome header but the climate values the climate mapping translates to. The entity class
+wires the mapping to the hub. `climate/climate_mapping.h` holds plain functions
 between `State`, `Capabilities` and `SetStateCommand` on one side and ESPHome's climate values on the other.
 `MideaiClimate` only wires them up: it hears the hub's response callbacks, publishes the unit's state, and
 sends set state built from the unit's last state plus the call, so nothing else changes. Fan speeds are read
@@ -135,8 +143,13 @@ Tests with the shell's, in `tests/components/mideai/`, since the hub loads them.
 
 **What it is:** the Python side: the YAML schema, validation, and the code generation that creates and wires
 up the C++ objects. A `mideai:` hub holds the UART and the device options and creates the sensors, binary
-sensors and buttons; the climate
-entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
+sensors and buttons; the climate entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
+
+Here one dependency runs the other way: the shell's `mideai/__init__.py` imports `mideai_sensors`,
+`mideai_binary_sensors` and `mideai_buttons`, so the hub's schema can hold their options and its `to_code` can
+create them (D-021). This is how ESPHome creates a hub's child entities, and it stays in Python: it decides what
+gets built, not what the C++ uses. The shell's C++ knows none of the entities: they register with
+`add_on_response_callback` and ask for the data they need with `add_poll_group` and `add_poll_property`.
 
 **Tests:** YAML `validate.*.yaml` tests.
 
@@ -160,13 +173,17 @@ tests/components/
 The configuration layer has no folder of its own: ESPHome expects each `__init__.py` next to the C++ it
 configures.
 
-The folders are checked, not just a convention:
+The layers are checked, not just a convention (D-022):
 
 - `script/test` builds each component's tests on their own, so the protocol tests do not compile if a protocol
   file includes anything from `mideai_link` or `mideai`, nor the core's if it includes the shell.
-- `script/check-layers` (run by `script/lint`) fails if a protocol file includes an ESPHome header, if the
-  core includes one other than the frame reader, if either includes anything in angle brackets but a C++
-  standard header, or if a shell file includes something from an entity folder such as `climate/`.
+- `script/check_layers.py` (run by `script/lint`, tested in `tests/script/`) holds the rules as one table:
+  what each layer may include, which C++ standard headers the plain C++ layers may use, and what they must
+  not contain (heap, logging, the clock; for the protocol also virtual functions and state between calls). It
+  fails on an include of a layer above or beside, on a relative include such as `"../mideai_link/link.h"`, and
+  on a C++ file in a folder that belongs to no layer, so a new component has to be added to the table.
+- `script/clang-tidy` (run in CI after `script/test`) runs clang-tidy with ESPHome's `.clang-tidy` over the
+  components, with the headers and defines of the unit test build.
 
 ## Where things go
 

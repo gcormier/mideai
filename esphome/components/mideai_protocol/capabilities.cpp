@@ -6,9 +6,10 @@
 namespace esphome::mideai_protocol {
 
 static bool is_one_of(uint8_t value, std::initializer_list<uint8_t> values) {
-  for (uint8_t v : values)
+  for (uint8_t v : values) {
     if (v == value)
       return true;
+  }
   return false;
 }
 

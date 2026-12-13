@@ -23,7 +23,8 @@ uv pip install --python "$dev/venv/bin/python" -r "$dev/requirements.txt" -r "$d
 uv pip install --python "$dev/venv/bin/python" "gcovr==8.9"
 
 # Link our components and tests into the checkout at the paths they will have upstream.
-for component in mideai mideai_protocol mideai_link mideai_sensors mideai_binary_sensors mideai_buttons; do
+for path in "$root"/esphome/components/mideai*; do
+  component="$(basename "$path")"
   ln -sfn "$root/esphome/components/$component" "$dev/esphome/components/$component"
   # The entity components the hub loads have no tests of their own: they run with the hub's, which loads them
   if [ -d "$root/tests/components/$component" ]; then

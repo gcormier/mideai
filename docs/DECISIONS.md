@@ -198,8 +198,8 @@ upstream as it is.
 
 - `script/test` builds each component's tests on their own. The protocol tests build without `mideai`, so a
   protocol file that includes anything from `mideai` does not compile.
-- `script/check-layers`, run by `script/lint`, fails if a protocol file includes an ESPHome header, and if the
-  device layer in `mideai/` includes one of its entity platforms.
+- `script/check_layers.py`, run by `script/lint`, fails if a protocol file includes an ESPHome header, and if the
+  device layer in `mideai/` includes one of its entity platforms (D-022 has the full rules).
 
 **Consequences:** the protocol's C++ namespace is `esphome::mideai_protocol`, as ESPHome names namespaces after
 components. Both components need a `CODEOWNERS` entry upstream. If the protocol code is ever wanted outside
@@ -376,7 +376,7 @@ enough to test with ESPHome's mock UART and the loop clock, as ESPHome's own com
 C++ standard library. The core uses it, so the core also knows when an answer is half in, which the timeout
 needs (D-018). It is the one ESPHome header the core may include.
 
-**How the split is enforced,** as for the protocol (D-015): `script/check-layers` fails if `mideai_link` includes
+**How the split is enforced,** as for the protocol (D-015): `script/check_layers.py` fails if `mideai_link` includes
 an ESPHome header other than the frame reader, the protocol's and its own, and if the protocol or the link
 include anything in angle brackets but a C++ standard header (no Arduino, ESP-IDF or FreeRTOS). `script/test`
 builds each component's tests on their own, so the link's tests do not compile if it uses the shell.
@@ -408,3 +408,29 @@ is dropped. Which groups a unit answers is not in the capabilities, so it is fou
 **What it costs:** RAM for 28 sensors, 17 binary sensors and a button on every unit, about 2 to 3 KB (an ESP8266 build stays near 40 %), and
 sensors that stay unknown on units without the value. `midea` lists each sensor in the YAML; this is one of the
 places where `mideai`'s YAML differs.
+
+## D-022: The layers are checked by a table and by clang-tidy
+
+A layer may use any layer below it, not only the one right below, and never one above or beside it (an entity
+never uses another entity). `script/check_layers.py` holds the rules as one table, layer by layer: the folders
+of ours it may include, the ESPHome headers it may include, the C++ standard headers it may include, and the
+tokens it must not contain outside comments and strings. It has its own tests (`tests/script/`), one per rule,
+each with a file that breaks it and one that keeps it, and a test that this repository keeps them all.
+`script/clang-tidy` runs clang-tidy with ESPHome's `.clang-tidy` over the components, in CI.
+
+**Why:** the entities need the protocol's types to say anything about the unit, so forbidding layer skips would
+only add copies of `State` in the shell. What matters is that nothing points up. The earlier `script/check-layers`
+grepped for `esphome/` includes only, so a relative include (`"../mideai_link/link.h"`) or a header such as
+`<cstdio>` or `<vector>` passed it, and a rule that broke went unnoticed since the script had no tests. A table
+with tests, and a check that every file belongs to a layer, close both holes. clang-tidy is what ESPHome runs
+on every component upstream, so running it here finds now what a review would find later.
+
+**How clang-tidy runs:** ESPHome's own `script/clang-tidy` only sees files its git checkout tracks and builds a
+PlatformIO tidy environment for every library ESPHome uses. Ours instead takes the compile command of the C++
+unit test build of the hub (which `script/test` has made, with the defines our components need), drops the
+sanitizer and precompiled header flags, adds ESPHome's tidy warnings, and reads our headers from this
+repository first. Only findings in our components count. The tests are not checked yet: gtest's macros trip
+ESPHome's rules (`goto`, globals, the name `PrintTo` gtest needs), and their own findings are left for later.
+
+**Not checked:** the Python side. The shell's `__init__.py` imports the entity components, which is the one
+dependency that points up, as D-021 needs.

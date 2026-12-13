@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Run clang-tidy with ESPHome's .clang-tidy over this repository's C++ files.
+
+ESPHome's own script/clang-tidy only sees files tracked in its git checkout and needs a PlatformIO tidy
+environment. This uses the compile commands of the C++ unit test build instead, which script/test has
+already made, with the same headers and defines the tests are built with. Run script/test first.
+
+Usage: script/clang-tidy [--fix] [file ...]
+"""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+from pathlib import Path
+import shlex
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+DEV = ROOT / ".esphome-dev"
+BUILDS = DEV / "tests" / "components" / ".esphome" / "build"
+CLANG_TIDY = DEV / "venv" / "bin" / "clang-tidy"
+# The flags ESPHome's tidy environments add ([flags:clangtidy] and [env:host-tidy] in platformio.ini)
+TIDY_FLAGS = [
+    "-Wall",
+    "-Wextra",
+    "-Wunreachable-code",
+    "-Wfor-loop-analysis",
+    "-Wshadow-field",
+    "-Wshadow-field-in-constructor",
+    "-Wshadow-uncaptured-local",
+    "-fno-exceptions",
+    "-fno-rtti",
+]
+
+
+def find_compile_commands() -> Path:
+    """The compile commands of the newest unit test build of the mideai hub, which builds every component."""
+    builds = [
+        path
+        for path in BUILDS.glob("cpptests-*")
+        if (path / "src" / "esphome" / "components" / "mideai" / "mideai.cpp").is_file()
+    ]
+    if not builds:
+        sys.exit("No unit test build of mideai found. Run script/test first.")
+    build = max(builds, key=lambda path: path.stat().st_mtime)
+    commands = build / ".pioenvs" / build.name / "compile_commands.json"
+    if not commands.is_file():
+        sys.exit(f"{commands} is missing. Run script/test first.")
+    return commands
+
+
+def base_arguments(commands: Path) -> list[str]:
+    """The compiler arguments of the shell's file, without its input, output, sanitizers and precompiled header."""
+    entries = json.loads(commands.read_text(encoding="utf-8"))
+    entry = next(
+        e
+        for e in entries
+        if e["file"].endswith("/esphome/components/mideai/mideai.cpp")
+    )
+    words = shlex.split(entry["command"])
+    arguments: list[str] = []
+    skip = False
+    for word in words[1:]:
+        if skip:
+            skip = False
+            continue
+        if word in ("-MF", "-o", "-c", "-include"):
+            skip = True
+            continue
+        if word == "-MMD" or word.startswith(
+            ("-fsanitize", "-fmacro-prefix-map", "-Winvalid-pch", "-Werror=invalid")
+        ):
+            continue
+        arguments.append(word)
+    # This repository first, so our headers are read from here and not from the build's copies
+    arguments = [f"-I{ROOT}", *arguments, *TIDY_FLAGS]
+    if sys.platform == "darwin":
+        sdk = subprocess.run(
+            ["xcrun", "--show-sdk-path"], check=True, capture_output=True, text=True
+        ).stdout.strip()
+        arguments += ["-isysroot", sdk, "-isystem", f"{sdk}/usr/include/c++/v1"]
+    return arguments
+
+
+def our_files() -> list[Path]:
+    return sorted((ROOT / "esphome" / "components").glob("mideai*/**/*.cpp"))
+
+
+def tidy(file: Path, arguments: list[str], fix: bool) -> tuple[Path, int, str]:
+    command = [
+        str(CLANG_TIDY),
+        "--quiet",
+        f"--config-file={DEV / '.clang-tidy'}",
+        # Findings in our headers count, ESPHome's are not ours to fix
+        f"--header-filter=^{ROOT / 'esphome' / 'components'}/",
+        "--warnings-as-errors=*",
+    ]
+    if fix:
+        command.append("--fix")
+    command += [str(file), "--", *arguments]
+    result = subprocess.run(command, check=False, capture_output=True, text=True)
+    output = "\n".join(
+        line
+        for line in (result.stdout + result.stderr).splitlines()
+        if not line.endswith("warnings generated.")
+    )
+    return file, result.returncode, output
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--fix", action="store_true", help="apply clang-tidy's fixes")
+    parser.add_argument(
+        "files",
+        nargs="*",
+        type=Path,
+        help="files to check (default: every component .cpp)",
+    )
+    args = parser.parse_args()
+    if not CLANG_TIDY.is_file():
+        sys.exit("Run script/setup-dev first.")
+    arguments = base_arguments(find_compile_commands())
+    files = [file.resolve() for file in args.files] or our_files()
+    status = 0
+    # --fix writes into shared headers, so one file at a time then
+    with ThreadPoolExecutor(max_workers=1 if args.fix else os.cpu_count()) as pool:
+        for file, code, output in pool.map(
+            lambda f: tidy(f, arguments, args.fix), files
+        ):
+            if code != 0 or output.strip():
+                print(f"--- {file.relative_to(ROOT)}\n{output}")
+            status |= code != 0
+    print(f"clang-tidy: {len(files)} files, {'failed' if status else 'clean'}")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
