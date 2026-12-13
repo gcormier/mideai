@@ -112,7 +112,7 @@ tests first, and its tests fail until it is implemented (D-020).
 
 ## Announce
 
-- https://github.com/dudanov/MideaUART/issues/62
+- announce broadly
 
 ## Research
 
