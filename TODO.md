@@ -71,6 +71,7 @@
   (C-04): find out what else works there, so `mideai` can offer energy on units whose capabilities deny it.
   The Shelly 1PMs metering the authors_first_dimstal_unit and authors_comfee_unit supplies give a reference: compare a run's power and
   energy against them, as `OwnCapturesAuthorsComfeeUnitTest.GroupFourEnergy` did for the total.
+  also look at https://github.com/esphome/esphome/issues/21607
 
 - Investigate iECO on units whose capabilities say they lack it (no `0x00E3`, as authors_comfee_unit): send the iECO
   commands anyway and see whether the unit takes them, so `mideai` might unlock it there.
@@ -93,6 +94,7 @@
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
 - show start_mideai button only if boot_on_startup is false
+- 
 
 ## Stretch goals
 
