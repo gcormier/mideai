@@ -77,8 +77,8 @@ mideai_protocol::SetStateCommand to_command(const mideai_protocol::SetStateComma
 // The same, built on the state as the unit reported it.
 mideai_protocol::SetStateCommand to_command(const mideai_protocol::State &state, const Change &change);
 
-// The modes, presets and swing modes the unit reports (autoconf). Fan auto, low, medium and high are always
-// there, as in midea; custom fan modes and presets are the entity's.
+// The modes, presets and swing modes the unit reports (autoconf), and fan only and sleep, which every unit has. Fan
+// auto, low, medium and high are always there, as in midea; custom fan modes and presets are the entity's.
 void add_traits(climate::ClimateTraits &traits, const mideai_protocol::Capabilities &capabilities);
 // Every mode, preset and swing mode the protocol can send: for a unit whose capabilities are not known.
 void add_all_traits(climate::ClimateTraits &traits);

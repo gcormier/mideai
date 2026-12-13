@@ -147,8 +147,8 @@ TEST(MideaLanDeviceAcClimateTest, PowerSavingKept) {
   EXPECT_TRUE(to_command(state, target).power_saving);
 }
 
-// TestHASupportProperties.test_supported_hvac_modes_partial_modes, _no_cool: only the modes the unit lists. Off is
-// the entity's own (mideai_climate.cpp).
+// TestHASupportProperties.test_supported_hvac_modes_partial_modes, _no_cool: only the modes the unit lists, and fan
+// only, which every unit has. Off is the entity's own (mideai_climate.cpp).
 TEST(MideaLanDeviceAcClimateTest, PartialModes) {
   Capabilities caps;
   caps.cool_mode = true;
@@ -159,6 +159,7 @@ TEST(MideaLanDeviceAcClimateTest, PartialModes) {
   EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_HEAT));
   EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_HEAT_COOL));
   EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_DRY));
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
 
   Capabilities heat_only;
   heat_only.heat_mode = true;
@@ -171,15 +172,18 @@ TEST(MideaLanDeviceAcClimateTest, PartialModes) {
 }
 
 // TestHASupportProperties.test_supported_hvac_modes_empty_capabilities, _swing_modes_none,
-// _preset_modes_empty_capabilities: nothing listed adds nothing.
+// _preset_modes_empty_capabilities: nothing listed adds nothing but fan only and sleep, which every unit has.
 // CHANGED: midea-lan offers every mode, swing and preset then; mideai offers what the YAML lists (D-006).
 TEST(MideaLanDeviceAcClimateTest, NothingListedAddsNothing) {
   ClimateTraits traits;
   add_traits(traits, Capabilities{});
   for (ClimateMode mode : {CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT, CLIMATE_MODE_DRY})
     EXPECT_FALSE(traits.supports_mode(mode)) << int(mode);
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
   EXPECT_TRUE(traits.get_supported_swing_modes().empty());
-  EXPECT_TRUE(traits.get_supported_presets().empty());
+  EXPECT_FALSE(traits.supports_preset(CLIMATE_PRESET_ECO));
+  EXPECT_FALSE(traits.supports_preset(CLIMATE_PRESET_BOOST));
+  EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
 }
 
 // TestHASupportProperties.test_supported_swing_modes_both_directions, _vertical_only, _horizontal_only: both when
@@ -202,9 +206,9 @@ TEST(MideaLanDeviceAcClimateTest, SwingModes) {
 }
 
 // TestHASupportProperties.test_supported_preset_modes_turbo_cool_only, _turbo_heat_only, _both_turbo, _eco_only:
-// turbo in either mode is boost, once.
-// Not taken: comfort, sleep and iECO as presets. midea offers sleep from the YAML, comfort not at all, and iECO is
-// open in the device layer (TODO.md).
+// turbo in either mode is boost, once. Sleep is always there, as in midea-lan.
+// Not taken: comfort and iECO as presets. midea offers comfort not at all, and iECO is open in the device layer
+// (TODO.md).
 TEST(MideaLanDeviceAcClimateTest, Presets) {
   const struct {
     bool cool;
@@ -217,7 +221,8 @@ TEST(MideaLanDeviceAcClimateTest, Presets) {
     ClimateTraits traits;
     add_traits(traits, caps);
     EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_BOOST));
-    EXPECT_EQ(traits.get_supported_presets().size(), 1u);
+    EXPECT_FALSE(traits.supports_preset(CLIMATE_PRESET_ECO));
+    EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
   }
   Capabilities eco;
   eco.eco = true;

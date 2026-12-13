@@ -241,7 +241,8 @@ TEST(ClimateMappingTest, PresetsToCommand) {
   EXPECT_FALSE(command.sleep);
 }
 
-// Traits from the capabilities (autoconf), as midea: fan auto, low, medium, high always; the rest as reported.
+// Traits from the capabilities (autoconf), as midea: fan auto, low, medium, high always; the rest as reported, and
+// fan only always (below).
 TEST(ClimateMappingTest, TraitsFromCapabilities) {
   Capabilities caps;
   caps.cool_mode = true;
@@ -262,6 +263,16 @@ TEST(ClimateMappingTest, TraitsFromCapabilities) {
   EXPECT_TRUE(traits.supports_swing_mode(CLIMATE_SWING_VERTICAL));
   EXPECT_FALSE(traits.supports_swing_mode(CLIMATE_SWING_HORIZONTAL));
   EXPECT_FALSE(traits.supports_swing_mode(CLIMATE_SWING_BOTH));
+}
+
+// Fan only and sleep have no capability, and every unit has them: msmart-ng and midea-lan always offer fan only,
+// midea-lan sleep. midea offers them only when the YAML lists them.
+// CHANGED: from midea, which is a floor (D-006).
+TEST(ClimateMappingTest, FanOnlyAndSleepAlways) {
+  ClimateTraits traits;
+  add_traits(traits, Capabilities{});
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
 }
 
 TEST(ClimateMappingTest, BothSwingsWhenBothAreReported) {

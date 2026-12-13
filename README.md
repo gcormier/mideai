@@ -151,14 +151,13 @@ climate:
     name: Air conditioner
     external_sensor: room_temperature  # follow me, leave out if you do not want it
     beeper: false
-    supported_modes: [HEAT_COOL, COOL, HEAT, DRY, FAN_ONLY]
-    supported_presets: [ECO, BOOST, SLEEP]
-    supported_swing_modes: [VERTICAL, HORIZONTAL, BOTH]
 ```
 
 Every sensor, binary sensor and button in the tables above is created by the `mideai:` block with no further YAML,
-and the technical ones start disabled in Home Assistant. The modes, presets and swing modes the unit reports at boot are added
-to the ones you list (`autoconf`, on by default), so the lists can be left out.
+and the technical ones start disabled in Home Assistant. The climate entity offers the modes, presets and swing modes the unit
+reports at boot (`autoconf`, on by default), and fan only and sleep, which every unit has: nothing to list.
+`supported_modes`, `supported_presets` and `supported_swing_modes` are there only for a unit that does not report
+everything it has: what they list is added to what it reports.
 
 The pins are those of the SLWF-01 Pro v2.1. With another ESP8266 or an ESP32 board, use the pins your unit is wired to.
 

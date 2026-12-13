@@ -184,6 +184,10 @@ void add_traits(ClimateTraits &traits, const Capabilities &capabilities) {
     traits.add_supported_mode(CLIMATE_MODE_HEAT);
   if (capabilities.dry_mode)
     traits.add_supported_mode(CLIMATE_MODE_DRY);
+  // No capability says so, and every unit has them: msmart-ng and midea-lan always offer fan only, midea-lan
+  // sleep (D-006)
+  traits.add_supported_mode(CLIMATE_MODE_FAN_ONLY);
+  traits.add_supported_preset(CLIMATE_PRESET_SLEEP);
   if (capabilities.turbo_cool || capabilities.turbo_heat)
     traits.add_supported_preset(CLIMATE_PRESET_BOOST);
   if (capabilities.eco)

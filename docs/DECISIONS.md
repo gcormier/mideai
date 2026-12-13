@@ -86,7 +86,10 @@ from the entities in the YAML as in the code (ARCHITECTURE.md), lets the device 
 **Revised 2026-12-11: `midea` is a floor, not a ceiling.** Everything `midea` offers stays, but where a unit
 can do more (more modes, a wider temperature range, finer fan speeds), `mideai` offers it, from the
 capabilities or from what the protocol can send. Where `midea`'s choices limit that, ours win; the migration
-notes say what differs.
+notes say what differs. Fan only and sleep, for one, are offered on every unit with `autoconf`: no capability speaks
+for them, and every unit has them (msmart-ng and midea-lan always offer fan only, midea-lan sleep). `midea` needs
+them in the YAML. The unit's capabilities are the source: the YAML lists only add what a unit does not report,
+and the README does not recommend them.
 
 **Behaviour** still follows `midea` where `midea` has it: the same climate modes, presets and custom modes
 (`SILENT`, `TURBO`, `FREEZE_PROTECTION`) and the same actions under the `mideai.` prefix (`mideai.follow_me`,

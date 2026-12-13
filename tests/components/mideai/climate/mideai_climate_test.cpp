@@ -143,6 +143,16 @@ TEST_F(MideaiClimateTest, WithoutAutoconfAndModesNothingIsOffered) {
   EXPECT_TRUE(traits.get_supported_presets().empty());
 }
 
+static std::string hex_of(const std::vector<uint8_t> &bytes) {
+  static const char *const DIGITS = "0123456789abcdef";
+  std::string hex;
+  for (uint8_t b : bytes) {
+    hex += DIGITS[b >> 4];
+    hex += DIGITS[b & 0x0F];
+  }
+  return hex;
+}
+
 // The boot as ESPHome runs it, with start_on_boot (the default): the hub holds it until the start-up is done, the
 // unit's capabilities arrive meanwhile, and only then is the climate entity set up. Its traits come from them.
 class MideaiClimateBootTest : public ::testing::Test {
@@ -188,8 +198,8 @@ class MideaiClimateBootTest : public ::testing::Test {
 };
 
 // With no modes in the YAML, authors_first_dimstal_unit's capabilities give the modes, presets and swing modes it
-// reports, and freeze protection. A climate entity that heard of the capabilities only through the responses after
-// its setup missed them all and offered no mode at all.
+// reports, fan only and sleep, which every unit has, and freeze protection. A climate entity that heard of the
+// capabilities only through the responses after its setup missed them all and offered no mode at all.
 TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
   this->boot_({CAPABILITIES, CAPABILITIES_2});
   ASSERT_TRUE(this->hub_.capabilities_used());
@@ -201,9 +211,8 @@ TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
   for (ClimateMode mode : expected.get_supported_modes())
     EXPECT_TRUE(traits.supports_mode(mode)) << mode;
   EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_OFF));
-  // Not reported, so not offered
-  EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
-  EXPECT_FALSE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
   EXPECT_EQ(traits.get_supported_swing_modes().empty(), expected.get_supported_swing_modes().empty());
   EXPECT_EQ(traits.get_supported_presets().empty(), expected.get_supported_presets().empty());
   EXPECT_FLOAT_EQ(traits.get_visual_min_temperature(), min_temperature(capabilities));
@@ -212,13 +221,20 @@ TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
   EXPECT_EQ(this->freeze_protections_(), 1u);
 }
 
-// The modes listed in the YAML stay beside the ones reported.
-TEST_F(MideaiClimateBootTest, YamlModesStay) {
-  this->climate_.set_supported_modes({CLIMATE_MODE_FAN_ONLY});
-  this->boot_({CAPABILITIES, CAPABILITIES_2});
+// What the YAML lists stays beside what is reported: for a unit that does not report all it has.
+TEST_F(MideaiClimateBootTest, YamlListsStay) {
+  this->climate_.set_supported_swing_modes({CLIMATE_SWING_HORIZONTAL});
+  // A unit that reports one capability, a filter reminder (0x0217), and no swing; built as the units' pages are
+  std::vector<uint8_t> payload = {0xB5, 0x01, 0x17, 0x02, 0x01, 0x01, 0x00, 0x00};
+  payload.push_back(crc8(payload.data(), payload.size()));
+  const Frame frame =
+      build_frame(DeviceType::DEVICE_TYPE_AIR_CONDITIONER, FrameType::FRAME_TYPE_QUERY, payload.data(), payload.size());
+  this->boot_({hex_of(bytes_of(frame)).c_str()});
+  ASSERT_TRUE(this->hub_.capabilities_used());
+  ASSERT_FALSE(this->hub_.link().capabilities().swing_horizontal);
   ClimateTraits traits = this->climate_.get_traits();
-  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
-  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_COOL));
+  EXPECT_TRUE(traits.supports_swing_mode(CLIMATE_SWING_HORIZONTAL));
+  EXPECT_FALSE(traits.supports_swing_mode(CLIMATE_SWING_VERTICAL));
 }
 
 // Freeze protection is added once, beside the presets from the YAML, even when the YAML lists it too.
@@ -330,16 +346,6 @@ static std::vector<uint8_t> state_with(size_t index, uint8_t value) {
   frame[frame.size() - 2] = crc8(frame.data() + 10, frame.size() - 12);
   frame[frame.size() - 1] = frame_checksum(frame.data() + 1, frame.size() - 2);
   return frame;
-}
-
-static std::string hex_of(const std::vector<uint8_t> &bytes) {
-  static const char *const DIGITS = "0123456789abcdef";
-  std::string hex;
-  for (uint8_t b : bytes) {
-    hex += DIGITS[b >> 4];
-    hex += DIGITS[b & 0x0F];
-  }
-  return hex;
 }
 
 // A custom fan speed and a custom preset are shown as such.
