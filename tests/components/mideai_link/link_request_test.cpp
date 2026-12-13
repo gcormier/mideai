@@ -143,4 +143,25 @@ TEST_P(LinkRequestTest, PollsUseTheSameCounter) {
   EXPECT_EQ(poll[poll.size() - 3], static_cast<uint8_t>(next + 1));  // then the CRC-8 and the checksum
 }
 
+// A restart drops the request that was waiting: set_state_base no longer builds on its set state. The queued
+// ones are still on their way and count. Ported from maiksprenger/mideai#1 by Greg Cormier.
+TEST_P(LinkRequestTest, RestartKeepsOnlyQueuedSetStates) {
+  Link &link = this->get_link_();
+  SetStateCommand command;
+  command.target_temperature = 18.0f;
+  ASSERT_TRUE(link.request_set_state(command));  // queued, not sent yet
+  ASSERT_TRUE(link.request(this->group_(1)));
+  this->unit_answers_([](const std::vector<uint8_t> &) { return std::nullopt; });
+  this->start_();
+  // The set state went out first and waits; the group query is still queued
+  ASSERT_EQ(this->written_(), (std::vector<std::string>{"set state"}));
+  EXPECT_FLOAT_EQ(link.set_state_base().target_temperature, 18.0f);
+  link.start(this->now_);
+  EXPECT_FLOAT_EQ(link.set_state_base().target_temperature, SetStateCommand::DEFAULT_TARGET_TEMPERATURE);
+  // Queued before a restart: kept
+  ASSERT_TRUE(link.request_set_state(command));
+  link.start(this->now_);
+  EXPECT_FLOAT_EQ(link.set_state_base().target_temperature, 18.0f);
+}
+
 }  // namespace esphome::mideai_link::testing

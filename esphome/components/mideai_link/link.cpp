@@ -27,6 +27,11 @@ void Link::start(uint32_t now) {
   this->follow_me_confirmed_ = false;
   this->follow_me_sent_value_ = SetFollowMeTemperatureCommand::NO_TEMPERATURE;
   this->follow_me_due_ = false;
+  // The request that was waiting is dropped, and finish_ never counts it: only the queued set states are still
+  // on their way. Else a restart during a set state would leave set_state_base on it for good.
+  this->set_states_pending_ = 0;
+  for (size_t i = 0; i < this->queue_count_; i++)
+    this->set_states_pending_ += this->queue_[(this->queue_head_ + i) % REQUEST_QUEUE_SIZE].set_state;
   this->reader_.reset();
   this->loop(now);
 }
