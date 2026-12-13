@@ -76,8 +76,8 @@ BINARY_SENSORS = {
         BinarySensorType.BINARY_SENSOR_TYPE_AUX_HEAT_ONLY,
         _diagnostic(icon="mdi:radiator"),
     ),
-    "purifier": (
-        BinarySensorType.BINARY_SENSOR_TYPE_PURIFIER,
+    "ioniser": (
+        BinarySensorType.BINARY_SENSOR_TYPE_IONISER,
         _diagnostic(icon="mdi:air-purifier"),
     ),
     "power_saving": (
@@ -141,7 +141,7 @@ DEFAULTS = {
     "fahrenheit": ("Fahrenheit", False),
     "aux_heat": ("Auxiliary heat", False),
     "aux_heat_only": ("Auxiliary heat only", False),
-    "purifier": ("Purifier", False),
+    "ioniser": ("Ioniser", False),
     "power_saving": ("Power saving", False),
     "natural_wind": ("Natural wind", False),
     "dry_clean": ("Dry clean", False),

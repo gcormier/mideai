@@ -255,7 +255,7 @@ struct SetStateCommand {
   bool sleep{false};
   bool freeze_protection{false};
   bool follow_me{false};
-  bool purifier{false};
+  bool ioniser{false};
   bool aux_heat{false};
   bool force_aux_heat{false};
   bool independent_aux_heat{false};

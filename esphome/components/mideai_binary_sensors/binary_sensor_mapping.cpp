@@ -38,7 +38,7 @@ static constexpr BinarySensorInfo BINARY_SENSORS[] = {
     {FROM_STATE, 0},                    // fahrenheit
     {FROM_STATE, 0},                    // aux heat
     {FROM_STATE, 0},                    // aux heat only
-    {FROM_STATE, 0},                    // purifier
+    {FROM_STATE, 0},                    // ioniser
     {FROM_STATE, 0},                    // power saving
     {FROM_STATE, 0},                    // natural wind
     {FROM_STATE, 0},                    // dry clean
@@ -72,8 +72,8 @@ bool binary_sensor_value(BinarySensorType type, const State &state) {
       return state.aux_heat;
     case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY:
       return state.independent_aux_heat;
-    case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
-      return state.purifier;
+    case BinarySensorType::BINARY_SENSOR_TYPE_IONISER:
+      return state.ioniser;
     case BinarySensorType::BINARY_SENSOR_TYPE_POWER_SAVING:
       return state.power_saving;
     case BinarySensorType::BINARY_SENSOR_TYPE_NATURAL_WIND:
@@ -120,7 +120,7 @@ bool binary_sensor_has_capability(BinarySensorType type) {
   switch (type) {
     case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT:
     case BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY:
-    case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
+    case BinarySensorType::BINARY_SENSOR_TYPE_IONISER:
     case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:
     case BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME:
     case BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME:
@@ -144,7 +144,7 @@ bool binary_sensor_offered(BinarySensorType type, const mideai_protocol::Capabil
       return !reported(capabilities, CapabilityId::CAPABILITY_ID_AUX_ELECTRIC_HEAT) ||
              !reported(capabilities, CapabilityId::CAPABILITY_ID_MODES) || capabilities.aux_electric_heat ||
              capabilities.aux_heat_mode || capabilities.aux_mode;
-    case BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER:
+    case BinarySensorType::BINARY_SENSOR_TYPE_IONISER:
       // The ioniser (0x021E), as msmart-ng's purifier
       return !reported(capabilities, CapabilityId::CAPABILITY_ID_ANION) || capabilities.anion;
     case BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN:

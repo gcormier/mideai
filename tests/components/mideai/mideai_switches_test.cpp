@@ -22,9 +22,9 @@ using mideai_protocol::State;
 using mideai_switches::MideaiSwitch;
 using mideai_switches::SwitchType;
 
-// STATE_HEAT_22 with the display off (byte 14 bits 4 to 6 set) and the purifier on (byte 9, 0x20), CRC-8 and
+// STATE_HEAT_22 with the display off (byte 14 bits 4 to 6 set) and the ioniser on (byte 9, 0x20), CRC-8 and
 // checksum recomputed (synthetic).
-static std::vector<uint8_t> display_off_purifier_on() {
+static std::vector<uint8_t> display_off_ioniser_on() {
   std::vector<uint8_t> frame = from_hex(STATE_HEAT_22);
   std::vector<uint8_t> payload(frame.begin() + 10, frame.end() - 2);
   payload[14] |= 0x70;
@@ -49,17 +49,17 @@ class MideaiSwitchesTest : public ::testing::Test {
     this->hub_.set_uart_parent(&this->uart_);
     this->display_.set_parent(&this->hub_);
     this->display_.set_type(SwitchType::SWITCH_TYPE_DISPLAY);
-    this->purifier_.set_parent(&this->hub_);
-    this->purifier_.set_type(SwitchType::SWITCH_TYPE_PURIFIER);
+    this->ioniser_.set_parent(&this->hub_);
+    this->ioniser_.set_type(SwitchType::SWITCH_TYPE_IONISER);
   }
 
   // The switches as the generated code attaches them, the binary sensors they replace with them
-  void attach_(bool display_always = false, bool purifier_always = false) {
+  void attach_(bool display_always = false, bool ioniser_always = false) {
     this->binary_sensors_.set_parent(&this->hub_);
     this->binary_sensors_.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_DISPLAY, &this->display_sensor_);
-    this->binary_sensors_.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, &this->purifier_sensor_);
+    this->binary_sensors_.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_IONISER, &this->ioniser_sensor_);
     this->display_.attach(display_always, &this->display_sensor_);
-    this->purifier_.attach(purifier_always, &this->purifier_sensor_);
+    this->ioniser_.attach(ioniser_always, &this->ioniser_sensor_);
   }
   void setup_() {
     LoopBlockingGuard clock{nullptr, nullptr, this->now_};
@@ -114,23 +114,23 @@ class MideaiSwitchesTest : public ::testing::Test {
   NiceMock<MockUARTComponent> uart_;
   Mideai hub_;
   MideaiSwitch display_;
-  MideaiSwitch purifier_;
+  MideaiSwitch ioniser_;
   MideaiBinarySensors binary_sensors_;
   binary_sensor::BinarySensor display_sensor_;
-  binary_sensor::BinarySensor purifier_sensor_;
+  binary_sensor::BinarySensor ioniser_sensor_;
 };
 
-// The display is offered by capability 0x0224, the purifier by the ioniser (0x021E), nothing else.
+// The display is offered by capability 0x0224, the ioniser by capability 0x021E, nothing else.
 TEST(SwitchSupportedTest, ByCapability) {
   Capabilities capabilities;
   capabilities.self_clean = true;
   EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_DISPLAY, capabilities));
-  EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_PURIFIER, capabilities));
+  EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_IONISER, capabilities));
   capabilities.display_control = true;
   EXPECT_TRUE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_DISPLAY, capabilities));
-  EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_PURIFIER, capabilities));
+  EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_IONISER, capabilities));
   capabilities.anion = true;
-  EXPECT_TRUE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_PURIFIER, capabilities));
+  EXPECT_TRUE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_IONISER, capabilities));
   EXPECT_FALSE(mideai_switches::switch_supported(SwitchType::SWITCH_TYPE_COUNT, capabilities));
 }
 
@@ -138,14 +138,14 @@ TEST(SwitchValueTest, FromTheState) {
   State state;
   state.display_on = true;
   EXPECT_TRUE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_DISPLAY, state));
-  EXPECT_FALSE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_PURIFIER, state));
-  state.purifier = true;
-  EXPECT_TRUE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_PURIFIER, state));
+  EXPECT_FALSE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_IONISER, state));
+  state.ioniser = true;
+  EXPECT_TRUE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_IONISER, state));
   EXPECT_FALSE(mideai_switches::switch_value(SwitchType::SWITCH_TYPE_COUNT, state));
 }
 
 // authors_first_dimstal_unit lists the ioniser and not display control, though it switches its display (C-26): the
-// purifier switch is shown and its binary sensor hidden; the display stays a binary sensor.
+// ioniser switch is shown and its binary sensor hidden; the display stays a binary sensor.
 TEST_F(MideaiSwitchesTest, ShownByTheCapabilities) {
   this->attach_();
   this->setup_();
@@ -155,8 +155,8 @@ TEST_F(MideaiSwitchesTest, ShownByTheCapabilities) {
   ASSERT_TRUE(this->hub_.capabilities_used());
   EXPECT_TRUE(this->display_.is_internal());
   EXPECT_FALSE(this->display_sensor_.is_internal());
-  EXPECT_FALSE(this->purifier_.is_internal());
-  EXPECT_TRUE(this->purifier_sensor_.is_internal());
+  EXPECT_FALSE(this->ioniser_.is_internal());
+  EXPECT_TRUE(this->ioniser_sensor_.is_internal());
 }
 
 // supported_switches: the owner knows the unit switches its display, so the switch is shown, and replaces the binary
@@ -170,8 +170,8 @@ TEST_F(MideaiSwitchesTest, ShownByTheYaml) {
   ASSERT_TRUE(this->hub_.capabilities_used());
   EXPECT_FALSE(this->display_.is_internal());
   EXPECT_TRUE(this->display_sensor_.is_internal());
-  EXPECT_FALSE(this->purifier_.is_internal());
-  EXPECT_TRUE(this->purifier_sensor_.is_internal());
+  EXPECT_FALSE(this->ioniser_.is_internal());
+  EXPECT_TRUE(this->ioniser_sensor_.is_internal());
 }
 
 // Capabilities not known: every entity is shown, the switches and their binary sensors (D-023).
@@ -182,17 +182,17 @@ TEST_F(MideaiSwitchesTest, EverythingShownWithoutCapabilities) {
   this->boot_();
   EXPECT_FALSE(this->display_.is_internal());
   EXPECT_FALSE(this->display_sensor_.is_internal());
-  EXPECT_FALSE(this->purifier_.is_internal());
-  EXPECT_FALSE(this->purifier_sensor_.is_internal());
+  EXPECT_FALSE(this->ioniser_.is_internal());
+  EXPECT_FALSE(this->ioniser_sensor_.is_internal());
 }
 
 TEST_F(MideaiSwitchesTest, ShowWhatTheUnitReports) {
   this->listening_();
   EXPECT_TRUE(this->display_.state);
-  EXPECT_FALSE(this->purifier_.state);
-  this->run_for_(10, display_off_purifier_on());
+  EXPECT_FALSE(this->ioniser_.state);
+  this->run_for_(10, display_off_ioniser_on());
   EXPECT_FALSE(this->display_.state);
-  EXPECT_TRUE(this->purifier_.state);
+  EXPECT_TRUE(this->ioniser_.state);
 }
 
 // The state comes every second: a switch is published the first time and then only when it changes.
@@ -202,7 +202,7 @@ TEST_F(MideaiSwitchesTest, PublishedOnlyWhenChanged) {
   this->listening_();
   this->run_for_(10, from_hex(STATE_HEAT_22));
   EXPECT_EQ(published, 1);
-  this->run_for_(10, display_off_purifier_on());
+  this->run_for_(10, display_off_ioniser_on());
   EXPECT_EQ(published, 2);
   // Not a state: nothing
   this->run_for_(10, from_hex(CAPABILITIES));
@@ -238,38 +238,38 @@ TEST_F(MideaiSwitchesTest, ToggleOnItsWayCounts) {
   EXPECT_TRUE(this->hub_.link().display_on_expected());
 }
 
-// The display and the purifier already as asked: nothing sent, which for the display would switch it the wrong way.
+// The display and the ioniser already as asked: nothing sent, which for the display would switch it the wrong way.
 TEST_F(MideaiSwitchesTest, NothingSentWhenAlreadySo) {
   this->listening_();
   this->display_.turn_on();
-  this->purifier_.turn_off();
+  this->ioniser_.turn_off();
   this->start_();
   const std::vector<std::vector<uint8_t>> sent = this->written_();
   ASSERT_FALSE(sent.empty());
   EXPECT_EQ(sent[0][9], 0x07);  // the start-up's electronic id query
 }
 
-// The purifier goes out with set state, everything else as the unit reported it.
-TEST_F(MideaiSwitchesTest, PurifierIsSentWithSetState) {
+// The ioniser goes out with set state, everything else as the unit reported it.
+TEST_F(MideaiSwitchesTest, IoniserIsSentWithSetState) {
   this->listening_();
-  this->purifier_.turn_on();
+  this->ioniser_.turn_on();
   this->start_();
   const std::vector<std::vector<uint8_t>> sent = this->written_();
   ASSERT_FALSE(sent.empty());
   SetStateCommand command = SetStateCommand::from_state(this->hub_.link().state());
-  command.purifier = true;
+  command.ioniser = true;
   EXPECT_EQ(sent[0], bytes_of(command.to_frame(sent[0][sent[0].size() - 3])));
 }
 
-// The purifier switched while a climate change is on its way: built on it, so it does not undo it.
-TEST_F(MideaiSwitchesTest, PurifierKeepsTheChangeOnItsWay) {
+// The ioniser switched while a climate change is on its way: built on it, so it does not undo it.
+TEST_F(MideaiSwitchesTest, IoniserKeepsTheChangeOnItsWay) {
   this->listening_();
   SetStateCommand cool = this->hub_.link().set_state_base();
   cool.operational_mode = 2;
   ASSERT_TRUE(this->hub_.set_state(cool));
-  this->purifier_.turn_on();
+  this->ioniser_.turn_on();
   // And on again before either is answered: nothing more
-  this->purifier_.turn_on();
+  this->ioniser_.turn_on();
   this->start_();
   this->run_for_(10000);
   std::vector<std::vector<uint8_t>> set_states;
@@ -280,7 +280,7 @@ TEST_F(MideaiSwitchesTest, PurifierKeepsTheChangeOnItsWay) {
   ASSERT_EQ(set_states.size(), 2u * 3u);  // each with every attempt
   const std::vector<uint8_t> &last = set_states.back();
   EXPECT_EQ(last[12] >> 5, 2);       // cool
-  EXPECT_EQ(last[19] & 0x20, 0x20);  // the purifier
+  EXPECT_EQ(last[19] & 0x20, 0x20);  // the ioniser
 }
 
 TEST_F(MideaiSwitchesTest, NothingSentBeforeTheState) {
@@ -288,10 +288,10 @@ TEST_F(MideaiSwitchesTest, NothingSentBeforeTheState) {
   this->attach_();
   this->setup_();
   std::string log = captured_log([&] {
-    this->purifier_.turn_on();
+    this->ioniser_.turn_on();
     this->display_.turn_off();
   });
-  EXPECT_NE(log.find("Purifier not switched: the unit's state is not known yet"), std::string::npos) << log;
+  EXPECT_NE(log.find("Ioniser not switched: the unit's state is not known yet"), std::string::npos) << log;
   EXPECT_NE(log.find("Display not switched: the unit's state is not known yet"), std::string::npos) << log;
   this->start_();
   const std::vector<std::vector<uint8_t>> sent = this->written_();
@@ -306,12 +306,12 @@ TEST_F(MideaiSwitchesTest, QueueFull) {
   }
   const std::string log = captured_log([&] {
     this->display_.turn_off();
-    this->purifier_.turn_on();
+    this->ioniser_.turn_on();
   });
   EXPECT_NE(log.find("Display not switched: the request queue is full"), std::string::npos) << log;
-  EXPECT_NE(log.find("Purifier not switched: the request queue is full"), std::string::npos) << log;
+  EXPECT_NE(log.find("Ioniser not switched: the request queue is full"), std::string::npos) << log;
   EXPECT_TRUE(this->display_.state);
-  EXPECT_FALSE(this->purifier_.state);
+  EXPECT_FALSE(this->ioniser_.state);
   EXPECT_TRUE(this->hub_.link().display_on_expected());
 }
 
@@ -327,14 +327,14 @@ TEST_F(MideaiSwitchesTest, UnknownType) {
 // A switch with no binary sensor to replace is decided on its own.
 TEST_F(MideaiSwitchesTest, NothingToReplace) {
   this->display_.attach(false, nullptr);
-  this->purifier_.attach(false, nullptr);
+  this->ioniser_.attach(false, nullptr);
   this->setup_();
   this->run_for_(10, from_hex(CAPABILITIES));
   this->run_for_(10, from_hex(CAPABILITIES_2));
   this->boot_();
   ASSERT_TRUE(this->hub_.capabilities_used());
   EXPECT_TRUE(this->display_.is_internal());
-  EXPECT_FALSE(this->purifier_.is_internal());
+  EXPECT_FALSE(this->ioniser_.is_internal());
 }
 
 // The unit is off: it ignores the toggle then (C-26), so none is sent, and the warning says why. Asking for what the

@@ -187,7 +187,7 @@ void parse_state(const uint8_t *payload, size_t length, State &state) {
   state.dry = payload[9] & 0x04;
   state.aux_heat = payload[9] & 0x08;
   state.eco = payload[9] & 0x10;
-  state.purifier = payload[9] & 0x20;
+  state.ioniser = payload[9] & 0x20;
 
   state.sleep = payload[10] & 0x01;
   state.fahrenheit = payload[10] & 0x04;
@@ -773,7 +773,7 @@ void parse_state_report(const uint8_t *payload, size_t length, State &state) {
   state.aux_heat = payload[9] & 0x08;
   // Both smart eye (byte 9) and independent aux heat (byte 11) are in the report, midea-lan #1127
   state.independent_aux_heat = payload[11] & 0x08;
-  state.purifier = payload[9] & 0x20;
+  state.ioniser = payload[9] & 0x20;
   state.eco = payload[9] & 0x10;
   state.sleep = payload[10] & 0x01;
   state.natural_wind = payload[10] & 0x40;

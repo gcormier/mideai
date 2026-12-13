@@ -126,10 +126,10 @@ TEST_F(MideaiFilterResetTest, SensorsTheUnitSaysItLacksAreHidden) {
   sensors.set_sensor(SensorType::SENSOR_TYPE_INDOOR_TEMPERATURE, &indoor_temperature);
   MideaiBinarySensors binary_sensors;
   binary_sensors.set_parent(&this->hub_);
-  binary_sensor::BinarySensor aux_heat, aux_heat_only, purifier, self_clean, filter_alert;
+  binary_sensor::BinarySensor aux_heat, aux_heat_only, ioniser, self_clean, filter_alert;
   binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT, &aux_heat);
   binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY, &aux_heat_only);
-  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, &purifier);
+  binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_IONISER, &ioniser);
   binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, &self_clean);
   binary_sensors.set_binary_sensor(BinarySensorType::BINARY_SENSOR_TYPE_FILTER_ALERT, &filter_alert);
   this->setup_();
@@ -140,7 +140,7 @@ TEST_F(MideaiFilterResetTest, SensorsTheUnitSaysItLacksAreHidden) {
   EXPECT_TRUE(aux_heat.is_internal());
   EXPECT_TRUE(aux_heat_only.is_internal());
   EXPECT_FALSE(indoor_temperature.is_internal());
-  EXPECT_FALSE(purifier.is_internal());
+  EXPECT_FALSE(ioniser.is_internal());
   EXPECT_FALSE(self_clean.is_internal());
   EXPECT_FALSE(filter_alert.is_internal());
   EXPECT_NE(log.find("3 of 5 entities hidden"), std::string::npos) << log;

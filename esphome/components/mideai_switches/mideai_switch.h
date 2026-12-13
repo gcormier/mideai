@@ -20,7 +20,7 @@ enum class SwitchType : uint8_t {
   // The front display (state byte 14), switched with the display toggle (C-26)
   SWITCH_TYPE_DISPLAY = 0,
   // The ioniser (state and set state byte 9, 0x20), msmart-ng's purifier, midea-lan's anion
-  SWITCH_TYPE_PURIFIER,
+  SWITCH_TYPE_IONISER,
   SWITCH_TYPE_COUNT,
 };
 

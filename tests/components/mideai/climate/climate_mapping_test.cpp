@@ -134,7 +134,7 @@ TEST(ClimateMappingTest, CommandKeepsTheState) {
   state.fan_speed = 60;
   state.swing_mode = SWING_VERTICAL;
   state.sleep = true;
-  state.purifier = true;
+  state.ioniser = true;
   state.target_humidity = 55;
   SetStateCommand command = to_command(state, Change{});
   EXPECT_TRUE(command.power_on);
@@ -146,7 +146,7 @@ TEST(ClimateMappingTest, CommandKeepsTheState) {
   EXPECT_FALSE(command.eco);
   EXPECT_FALSE(command.turbo);
   EXPECT_FALSE(command.fahrenheit);
-  EXPECT_TRUE(command.purifier);
+  EXPECT_TRUE(command.ioniser);
   EXPECT_EQ(command.target_humidity, 55);
 }
 

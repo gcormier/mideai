@@ -61,7 +61,7 @@ On or off: the flags the unit reports that the climate entity does not show alre
 | `follow_me` | The unit uses the temperature it is sent (follow me) |
 | `fahrenheit` | The unit's display shows Fahrenheit |
 | `aux_heat`, `aux_heat_only` | Electric auxiliary heat is on, or heats alone |
-| `purifier` | The purifier (ioniser) is on; hidden while the `purifier` switch is shown |
+| `ioniser` | The ioniser is on; hidden while the `ioniser` switch is shown |
 | `power_saving`, `natural_wind`, `comfort_mode` | These functions are on, on units that have them |
 | `dry_clean` | The unit's dry flag (byte 9, bit 2), meaning not checked yet |
 | `compressor_running` | The compressor runs (its frequency is not 0) |
@@ -85,7 +85,7 @@ A button is shown only on units whose capabilities offer it: self clean (capabil
 | Switch | What |
 | ------ | ---- |
 | `display` | The front display, switched with the display toggle; only while the unit is on, as it ignores it when off |
-| `purifier` | The purifier (ioniser) |
+| `ioniser` | The ioniser (anion generator, msmart-ng's purifier) |
 
 A switch shows what the unit reports, and moves once the unit has taken the change. It is shown only on units whose
 capabilities offer it: display control (0x0224) and an ioniser (0x021E). While it is shown, the binary sensor of
@@ -108,7 +108,7 @@ To know what a unit offers, `mideai` waits at boot until it has sent its capabil
 | ------ | -------------------------------- |
 | `humidity_setpoint` | no humidity setting (0x021F is 0) |
 | `self_clean` binary sensor | no self clean (0x0039 is not 1) |
-| `purifier` | no ioniser (0x021E is not 1) |
+| `ioniser` | no ioniser (0x021E is not 1) |
 | `aux_heat`, `aux_heat_only` | no electric heater (0x0219 is not 1) and no aux mode (0x0214) |
 
 A sensor the unit does not mention stays: better a sensor too many than one too few. The climate entity gets the

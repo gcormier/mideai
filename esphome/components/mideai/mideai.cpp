@@ -188,17 +188,17 @@ bool Mideai::set_display(bool on) {
   return true;
 }
 
-bool Mideai::set_purifier(bool on) {
+bool Mideai::set_ioniser(bool on) {
   if (!this->link_.state_known()) {
-    ESP_LOGW(TAG, "Purifier not switched: the unit's state is not known yet");
+    ESP_LOGW(TAG, "Ioniser not switched: the unit's state is not known yet");
     return false;
   }
   mideai_protocol::SetStateCommand command = this->link_.set_state_base();
-  if (command.purifier == on)
+  if (command.ioniser == on)
     return true;
-  command.purifier = on;
+  command.ioniser = on;
   if (!this->set_state(command)) {
-    ESP_LOGW(TAG, "Purifier not switched: the request queue is full");
+    ESP_LOGW(TAG, "Ioniser not switched: the request queue is full");
     return false;
   }
   return true;

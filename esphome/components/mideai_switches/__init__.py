@@ -33,17 +33,17 @@ SWITCHES = {
         _switch_schema("mdi:led-on"),
         "display",
     ),
-    "purifier": (
-        SwitchType.SWITCH_TYPE_PURIFIER,
+    "ioniser": (
+        SwitchType.SWITCH_TYPE_IONISER,
         _switch_schema("mdi:air-purifier"),
-        "purifier",
+        "ioniser",
     ),
 }
 
 # key: (default name, enabled in Home Assistant by default)
 DEFAULTS = {
     "display": ("Display", True),
-    "purifier": ("Purifier", True),
+    "ioniser": ("Ioniser", True),
 }
 
 

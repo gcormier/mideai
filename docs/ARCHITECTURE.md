@@ -137,7 +137,7 @@ and only when the value changed, since the state comes every second.
 
 The binary sensors are made the same way (D-021): `mideai_binary_sensors`, also loaded by the hub, makes one
 binary sensor per flag the climate entity does not show already: the state's (error, filter alerts, display,
-follow me, Fahrenheit, auxiliary heat, purifier, power saving, natural wind, dry clean, comfort mode), group 1's
+follow me, Fahrenheit, auxiliary heat, ioniser, power saving, natural wind, dry clean, comfort mode), group 1's
 (compressor running, from the frequency), group 2's (water pump), group 5's (defrosting) and the properties'
 (self clean, wind on me and off me). `binary_sensor_mapping.h` says for each which flag it shows, which responses
 carry it and which group or property it needs. Wind on me and off me are hidden when the unit says it lacks
@@ -156,7 +156,7 @@ The switches are made the same way: `mideai_switches` makes one per flag that ca
 unit's state as a binary sensor would. Display: the hub sends the display toggle (C-26), which only flips the
 display, so the link counts the toggles on their way (`Link::request_display`, `display_on_expected`) and sends
 one only when the display will not be as asked once they are done, and only while the unit is on: off, it ignores
-the toggle (C-26). Purifier: the hub sends set state built on
+the toggle (C-26). Ioniser: the hub sends set state built on
 `Link::set_state_base`, with byte 9, 0x20. Each switch is shown only when the capabilities offer it
 (`switch_supported`), or always when the hub's `supported_switches` lists it; while it is shown, the binary
 sensor of the same flag is hidden (D-023).

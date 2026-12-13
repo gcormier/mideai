@@ -236,9 +236,9 @@ TEST(MideaLanStateTest, LowTemperatureKeepsStatusBits) {
 TEST(MideaLanStateTest, Anion) {
   State state;
   parse_body(QUERY, body_of(24, {{0, 0xC0}, {9, 0x20}}), state);
-  EXPECT_TRUE(state.purifier);
+  EXPECT_TRUE(state.ioniser);
   parse_body(QUERY, body_of(24, {{0, 0xC0}}), state);
-  EXPECT_FALSE(state.purifier);
+  EXPECT_FALSE(state.ioniser);
 }
 
 // test_message_query_c0_pmv: low nibble of byte 14, times 0.5, minus 3.5

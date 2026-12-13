@@ -227,7 +227,7 @@ SetStateCommand SetStateCommand::from_state(const State &state) {
   command.freeze_protection = state.freeze_protection;
   command.fahrenheit = state.fahrenheit;
   command.follow_me = state.follow_me;
-  command.purifier = state.purifier;
+  command.ioniser = state.ioniser;
   command.aux_heat = state.aux_heat;
   command.independent_aux_heat = state.independent_aux_heat;
   command.power_saving = state.power_saving;
@@ -263,7 +263,7 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   body[6] = 0x00;
   body[7] = 0x30 | (this->swing_mode & 0x3F);
   body[8] = (this->follow_me ? 0x80 : 0) | (this->turbo ? 0x20 : 0) | (this->power_saving ? 0x08 : 0);
-  body[9] = (this->eco ? 0x80 : 0) | (this->purifier ? 0x20 : 0) | (this->force_aux_heat ? 0x10 : 0) |
+  body[9] = (this->eco ? 0x80 : 0) | (this->ioniser ? 0x20 : 0) | (this->force_aux_heat ? 0x10 : 0) |
             (this->aux_heat ? 0x08 : 0) | (this->dry ? 0x04 : 0) | (this->smart_eye ? 0x01 : 0);
   body[10] = (this->filter_reset ? 0x80 : 0) | (this->fahrenheit ? 0x04 : 0) | (this->turbo ? 0x02 : 0) |
              (this->sleep ? 0x01 : 0);

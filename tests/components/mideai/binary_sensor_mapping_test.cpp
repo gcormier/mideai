@@ -71,7 +71,7 @@ TEST(BinarySensorMappingTest, Values) {
       {BinarySensorType::BINARY_SENSOR_TYPE_FAHRENHEIT, [](State &s) { s.fahrenheit = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT, [](State &s) { s.aux_heat = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY, [](State &s) { s.independent_aux_heat = true; }},
-      {BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, [](State &s) { s.purifier = true; }},
+      {BinarySensorType::BINARY_SENSOR_TYPE_IONISER, [](State &s) { s.ioniser = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_POWER_SAVING, [](State &s) { s.power_saving = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_NATURAL_WIND, [](State &s) { s.natural_wind = true; }},
       {BinarySensorType::BINARY_SENSOR_TYPE_DRY_CLEAN, [](State &s) { s.dry = true; }},
@@ -118,7 +118,7 @@ TEST(BinarySensorMappingTest, SelfCleanIsAProperty) {
   EXPECT_EQ(binary_sensor_property(BinarySensorType::BINARY_SENSOR_TYPE_COUNT), 0);
 }
 
-// Aux heat, aux heat only, purifier, self clean and wind on me and off me have capabilities; every other binary sensor
+// Aux heat, aux heat only, ioniser, self clean and wind on me and off me have capabilities; every other binary sensor
 // is always shown.
 TEST(BinarySensorMappingTest, Capabilities) {
   using mideai_protocol::Capabilities;
@@ -129,7 +129,7 @@ TEST(BinarySensorMappingTest, Capabilities) {
     const auto type = static_cast<BinarySensorType>(i);
     const bool has = type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_AUX_HEAT_ONLY ||
-                     type == BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER ||
+                     type == BinarySensorType::BINARY_SENSOR_TYPE_IONISER ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_WIND_ON_ME ||
                      type == BinarySensorType::BINARY_SENSOR_TYPE_WIND_OFF_ME;
@@ -166,14 +166,14 @@ TEST(BinarySensorMappingTest, AuxHeatCapabilities) {
   }
 }
 
-// Purifier and self clean are shown when the unit offers them.
-TEST(BinarySensorMappingTest, PurifierAndSelfCleanOffered) {
+// The ioniser and self clean are shown when the unit offers them.
+TEST(BinarySensorMappingTest, IoniserAndSelfCleanOffered) {
   mideai_protocol::Capabilities c;
   c.add_reported(0x021E);
   c.add_reported(0x0039);
   c.anion = true;
   c.self_clean = true;
-  EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_PURIFIER, c));
+  EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_IONISER, c));
   EXPECT_TRUE(binary_sensor_offered(BinarySensorType::BINARY_SENSOR_TYPE_SELF_CLEAN, c));
 }
 

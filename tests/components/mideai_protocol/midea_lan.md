@@ -71,7 +71,7 @@ Not taken from them:
 - midea-lan reads an unknown value as `None`. Here it is the field's unknown value (`NAN`, 0, or a constant
   such as `DEFROST_PHASE_UNKNOWN`), or the field is left as it was; each test says which.
 - midea-lan's attribute names are mapped to `State`, for example `boost_mode` to `turbo`, `anion` to
-  `purifier`, `full_dust` to `filter_alert`, `indirect_wind` to `breeze_away` and `compressor_power` to
+  `ioniser`, `full_dust` to `filter_alert`, `indirect_wind` to `breeze_away` and `compressor_power` to
   `outdoor_unit_power`.
 - midea-lan's log checks are left out; the protocol layer does not log.
 - `test_message_b5_notify2_0x7e_temperature_parse_fallback_invalid` uses a 55-byte status payload, one zero

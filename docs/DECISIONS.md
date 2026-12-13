@@ -460,13 +460,13 @@ done in time, or `start_on_boot: false`, which skips the wait) show every entity
 - **Buttons** are shown only when the unit lists what they do: self clean (0x0039) and filter reset (a filter
   reminder, 0x0217). A button that does nothing is no use.
 - **Switches** are shown only when the unit lists what they do: the display (display control, 0x0224) and the
-  purifier (the ioniser, 0x021E). Units have switches they do not list (authors_first_dimstal_unit switches its
+  ioniser (0x021E). Units have switches they do not list (authors_first_dimstal_unit switches its
   display, C-26, without 0x0224), so the hub's `supported_switches` shows the ones it lists whatever the unit
   reports: the owner knows better. While a switch is shown, the binary sensor of the same flag is hidden, as the
   switch shows the same; with the capabilities not known, both are.
 - **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
   says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
-  setpoint (0x021F as 0), the self clean binary sensor (0x0039), the purifier (0x021E, as msmart-ng's purifier)
+  setpoint (0x021F as 0), the self clean binary sensor (0x0039), the ioniser (0x021E, msmart-ng's purifier)
   and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng), and wind
   on me and off me (0x0032, 0x0033; the link asks for them only where offered). Only
   where we are confident: the rest stays, data shown too often being better than data missing.

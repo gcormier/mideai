@@ -286,7 +286,7 @@ TEST(MideaLanSetStateTest, FollowMe) {
 TEST(MideaLanSetStateTest, Anion) {
   for (bool anion : {false, true}) {
     SetStateCommand command = midea_lan_set_state();
-    command.purifier = anion;
+    command.ioniser = anion;
     std::vector<uint8_t> payload = set_state_body(command);
     ASSERT_GT(payload.size(), 9u);
     EXPECT_EQ(payload[9] & 0x20, anion ? 0x20 : 0x00);

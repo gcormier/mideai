@@ -14,8 +14,8 @@ bool switch_value(SwitchType type, const mideai_protocol::State &state) {
   switch (type) {  // GCOVR_EXCL_BR_LINE
     case SwitchType::SWITCH_TYPE_DISPLAY:
       return state.display_on;
-    case SwitchType::SWITCH_TYPE_PURIFIER:
-      return state.purifier;
+    case SwitchType::SWITCH_TYPE_IONISER:
+      return state.ioniser;
     case SwitchType::SWITCH_TYPE_COUNT:
       break;
   }
@@ -29,7 +29,7 @@ bool switch_supported(SwitchType type, const Capabilities &capabilities) {
       // 0x0224 as 1, 2 or 100, as msmart-ng. Units switch the display without listing it (authors_first_dimstal_unit,
       // C-26): their owners add it with supported_switches.
       return capabilities.display_control;
-    case SwitchType::SWITCH_TYPE_PURIFIER:
+    case SwitchType::SWITCH_TYPE_IONISER:
       return capabilities.anion;
     case SwitchType::SWITCH_TYPE_COUNT:
       break;
@@ -67,8 +67,8 @@ void MideaiSwitch::write_state(bool state) {
     case SwitchType::SWITCH_TYPE_DISPLAY:
       this->parent_->set_display(state);
       break;
-    case SwitchType::SWITCH_TYPE_PURIFIER:
-      this->parent_->set_purifier(state);
+    case SwitchType::SWITCH_TYPE_IONISER:
+      this->parent_->set_ioniser(state);
       break;
     case SwitchType::SWITCH_TYPE_COUNT:
       ESP_LOGW(TAG, "Switch of unknown type %u switched", static_cast<unsigned>(this->type_));
