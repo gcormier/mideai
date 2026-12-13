@@ -79,8 +79,6 @@ tests first, and its tests fail until it is implemented (D-020).
 - iECO in the device layer: offer only on and off, and fill the iECO number from the unit's last report, else
   from `Capabilities::ieco_number()` (`docs/CONFLICTS.md`, C-14).
 
-- Investigate double-device behavior: remote off takes two clicks to turn off.
-
 - Investigate PortaSplit support.
 
 - Investigate error codes: is that new, or just wasn't surfaced before?
