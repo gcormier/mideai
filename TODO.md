@@ -30,9 +30,6 @@ tests first, and its tests fail until it is implemented (D-020).
   (for example a few times the slowest), and send a user command at once when nothing is waiting for an
   answer. The aim is that a change in Home Assistant reaches the unit as fast as the unit can take it.
 
-- Give the network status the dongle's real address and Wi-Fi signal (`Link::set_network_status`), from
-  ESPHome's Wi-Fi component when it is there.
-
 - Keep the frames of the first flash as tests (`own_captures.md`, 2026-12-11): the electronic id answer of
   all `FF`, the B5 notification `B5 01 10 06 01 0x` (what is capability 0x0610, and why 01 then 02?), and the
   all-zero A3 report after a power cycle.
@@ -79,14 +76,22 @@ tests first, and its tests fail until it is implemented (D-020).
 
 - Investigate error codes: is that new, or just wasn't surfaced before?
 
-- Stretch goal: Make Wi-Fi display and Wi-Fi display behavior available as entity.
-
 - Run the self clean test on authors_first_dimstal_unit (on a mild day: it stops the heating for up to an hour):
   flash, check the `self_clean` binary sensor reads off, press "Start self clean" with `log_frames`, and note what
   the state shows while it runs (mode, power, the climate entity), how long it runs, whether the unit takes it
   while on or only while off, and how to stop it (set state off, or 0x0039 = 0). Keep the frames as tests.
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
+
+## Stretch goals
+
+- Make Wi-Fi display and Wi-Fi display behavior available as entity.
+- Give the unit the dongle's real address and Wi-Fi signal in the network status it gets (`Link::set_network_status`,
+  from ESPHome's Wi-Fi component when it is there). This is for the air conditioner, not Home Assistant: the unit
+  shows its Wi-Fi symbol from it, and Home Assistant gets no entity from it (ESPHome's own `wifi_signal` sensor
+  does that). Today the unit is sent 127.0.0.1 and full signal, and shows the symbol anyway, so it is cosmetic.
+  Needs: a tested mapping of the IP (check the byte order) and of dBm to 0 to 4, the values read from the Wi-Fi
+  component under `USE_WIFI`, and `set_network_status` called from `Mideai` when they change.
 
 ## Release
 - Tidy and complete the Thanks section in `README.md` by hand: check names and links, add the people who
