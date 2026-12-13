@@ -18,13 +18,13 @@ def test_defaults(
     generate_main: Callable[[str | Path], str],
     component_config_path: Callable[[str], Path],
 ) -> None:
-    """Without settings the hub keeps the core's defaults: 300 ms timeout and gap, 3 attempts, 1 s polling."""
+    """Without settings the hub keeps its defaults: 1000 ms timeout, 300 ms gap, 3 attempts, 1 s polling."""
     main_cpp = generate_main(component_config_path("defaults.yaml"))
 
     assert "new(ac) mideai::Mideai();" in main_cpp
     assert "App.register_component_(ac" in main_cpp
     assert "ac->set_uart_parent(ac_uart);" in main_cpp
-    assert "ac->set_timeout(300);" in main_cpp
+    assert "ac->set_timeout(1000);" in main_cpp
     assert "ac->set_frame_gap(300);" in main_cpp
     assert "ac->set_num_attempts(3);" in main_cpp
     assert main_cpp.count("ac->set_update_interval(1000);") == 1

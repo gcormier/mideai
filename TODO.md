@@ -29,8 +29,8 @@
 - `Mideai::set_poll_power()` is only called by the shell's tests: `add_poll_group(4)` does the same for the
   power sensors. Remove it, or say why it stays.
 
-- Make the device layer as quick as the units allow (D-018). `timeout` and `frame_gap` start at 300 ms, a
-  guess from the original module's timing, and fixed thresholds like these add delay: MideaUART's 1 s between
+- Make the device layer as quick as the units allow (D-018). `frame_gap` starts at 300 ms, a
+  guess from the original module's timing (`timeout` is 1 s, since Schlafhaus needed it, D-018), and fixed thresholds like these add delay: MideaUART's 1 s between
   frames is noticeable. Measure on authors_first_dimstal_unit and authors_comfee_unit with `log_frames` how soon each unit answers and
   how soon it takes the next frame, then try a much shorter gap and a timeout taken from the reply times seen
   (for example a few times the slowest), and send a user command at once when nothing is waiting for an

@@ -43,7 +43,7 @@ CONFIG_SCHEMA = (
         {
             cv.GenerateID(): cv.declare_id(Mideai),
             # How long a request waits for its answer, from the end of the frame on the wire
-            cv.Optional(CONF_TIMEOUT, default="300ms"): cv.All(
+            cv.Optional(CONF_TIMEOUT, default="1000ms"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=cv.TimePeriod(milliseconds=1)),
             ),

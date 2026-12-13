@@ -261,7 +261,7 @@ node-mideahvac, msmart-ng and midea-lan, and Midea's own Wi-Fi module from its l
 mideai:
   id: authors_first_dimstal_unit
   uart_id: ac_uart        # 9600 baud, 8N1, checked at validation
-  timeout: 300ms
+  timeout: 1000ms
   frame_gap: 300ms
   num_attempts: 3         # 1 to 10
   update_interval: 1s
@@ -323,11 +323,13 @@ running unit, an 0x04 A3 report after a power cycle), and stops once it is talke
 is sent again up to `num_attempts` times, then given up. A user command goes ahead of polling, as in
 MideaUART.
 
-**Timing:** `timeout` and `frame_gap` default to 300 ms. MideaUART waits 2 s and leaves 1 s between frames;
+**Timing:** `frame_gap` defaults to 300 ms and `timeout` to 1 s. MideaUART waits 2 s and leaves 1 s between frames;
 the others wait 2 s. The module's unit starts every reply 50 to 60 ms after the end of the query, and the
 module sends its next frame 116 ms (median) and at least 80 ms after the end of its last one, and waits 300 ms
-for an answer to its appliance info query (blaueis-hvacshark's spec). 300 ms leaves room for a unit slower
-than the module's without making a lost frame costly: a request is given up after about 1 s.
+for an answer to its appliance info query (blaueis-hvacshark's spec). 300 ms was the first default for `timeout`, but
+the Schlafhaus unit (13 requests in 6 minutes given up on after 3 attempts, one reply about 2 s late, 2026-12-13) needs
+more; 1 s cleared the warnings on it and costs nothing on units that answer at once, only a lost frame takes
+longer to give up on: about 3 s.
 
 - `timeout` counts from the end of the sent frame (its last byte leaves 1.04 ms per byte after the write),
   not from the write. While a reply is coming in, the wait is extended until the frame is whole or the line
