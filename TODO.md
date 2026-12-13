@@ -5,23 +5,6 @@ tests first, and its tests fail until it is implemented (D-020).
 
 ## Docs
 
-- Tidy and complete the Thanks section in `README.md` by hand: check names and links, add the people who
-  shared logs, and add new sources as tests are taken from them.
-
-- Write the migration from `midea` for users (D-006): the hub layout, which option moves where, the
-  `midea_ac.*` actions renamed to `mideai.*`, and what `transmitter_id` and `display_control: IR` become (D-010).
-  Most users run ready-made firmware and never see YAML, so keep it short and say so.
-
-- Review the YAML entity names (the author tidies them by hand).
-
-- Check the contributing standards again: https://developers.esphome.io/contributing/code/
-
-- Review the layer abstractions, and make sure they are enforced via linting.
-
-- The climate entity offers fan only and sleep only when the YAML lists them: the capabilities have no entry
-  for either. Every unit has fan only (midea's users list it); find out whether sleep can be told from the
-  capabilities, else offer it always (D-006: midea is a floor).
-
 ## Tests
 
 - Find out whether midea-local has anything midea-lan lacks that `mideai` needs: B1 filter status, filter
@@ -29,8 +12,13 @@ tests first, and its tests fail until it is implemented (D-020).
 - Port the real frames from midea_ac_lan (group 5 diagnostics, follow me in the state response).
 - Port midea-lan's device-layer tests (`device_ac_test.py`, `person_capabilities_test.py`) once there is a
   device layer.
+  
 
 ## Features
+
+- The climate entity offers fan only and sleep only when the YAML lists them: the capabilities have no entry
+  for either. Every unit has fan only (midea's users list it); find out whether sleep can be told from the
+  capabilities, else offer it always (D-006: midea is a floor).
 
 - Make the device layer as quick as the units allow (D-018). `timeout` and `frame_gap` start at 300 ms, a
   guess from the original module's timing, and fixed thresholds like these add delay: MideaUART's 1 s between
@@ -86,17 +74,6 @@ tests first, and its tests fail until it is implemented (D-020).
 
 - Investigate double-device behavior: remote off takes two clicks to turn off.
 
-- Make it easy for every user of the component to capture and submit traces, so units we do not own can
-  settle open questions (docs/devices.md, wanted for testing):
-  - A debug option that logs every UART frame in both directions as hex, with personal data (the network
-    status: IP address, signal) blanked, so a log can be pasted into an issue as it is.
-  - An action that sends a raw query or frame, as the `raw_query` and `raw_frame` test actions in
-    `docs/UART-TESTS.md`, behind an option so it is off by default.
-  - Scripts in `script/` that drive a test over the ESPHome API and save the log: the display and beep test,
-    the A0 queries, Fahrenheit, a passive logger. The address is an argument; nothing private is stored.
-  - An issue template that asks for the unit's model, the capabilities response and the log, and a section
-    in `docs/UART-TESTS.md` (or a user-facing page) that explains how to capture and what to look out for.
-
 - Investigate PortaSplit support.
 
 - Investigate 16 vs 17 degrees. `midea` only could do 17, but the unit can do 16.
@@ -110,7 +87,19 @@ tests first, and its tests fail until it is implemented (D-020).
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
 
-## Announce
+## Release
+- Tidy and complete the Thanks section in `README.md` by hand: check names and links, add the people who
+  shared logs, and add new sources as tests are taken from them.
+
+- Write the migration from `midea` for users (D-006): the hub layout, which option moves where, the
+  `midea_ac.*` actions renamed to `mideai.*`, and what `transmitter_id` and `display_control: IR` become (D-010).
+  Most users run ready-made firmware and never see YAML, so keep it short and say so.
+
+- Review the YAML entity names (the author tidies them by hand).
+
+- Check the contributing standards again: https://developers.esphome.io/contributing/code/
+
+- Review the layer abstractions, and make sure they are enforced via linting.
 
 - announce broadly
   . reddit
