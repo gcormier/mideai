@@ -6,8 +6,6 @@
 
 namespace esphome::mideai_protocol {
 
-// Not implemented yet: written test first (see docs/DECISIONS.md, D-004).
-
 size_t encode_property(const PropertySetting &setting, uint8_t *out, size_t capacity) {
   std::array<uint8_t, MAX_PROPERTY_LENGTH> value{};
   size_t length = 1;
@@ -124,10 +122,10 @@ PropertyReader::PropertyReader(const uint8_t *payload, size_t length) : payload_
 }
 
 bool PropertyReader::next(PropertyEntry &entry) {
-  // Capabilities and their notifications (0xB5) have no result byte, everything else has one
-  const size_t header = payload_[0] == static_cast<uint8_t>(ResponseId::RESPONSE_ID_CAPABILITIES) ? 3 : 4;
   if (length_ < 2)
     return false;
+  // Capabilities and their notifications (0xB5) have no result byte, everything else has one
+  const size_t header = payload_[0] == static_cast<uint8_t>(ResponseId::RESPONSE_ID_CAPABILITIES) ? 3 : 4;
   while (remaining_ > 0) {
     if (length_ - offset_ < header)
       return false;

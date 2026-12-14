@@ -64,7 +64,7 @@ behaves, not ported from another library. It comes in two parts (D-020):
 - Finds frames in the bytes from the UART with ESPHome's `LengthFrameReader` (D-014), with a length rule of its
   own: a frame is its length byte plus one. Only whole frames are passed to the protocol layer. A partial frame
   with no new byte for `line_quiet_ms` is given up, and the bytes after its start are searched again.
-- Sends requests one at a time: waits for the answer (`timeout`, 300 ms from the end of the sent frame,
+- Sends requests one at a time: waits for the answer (`timeout`, 1 s from the end of the sent frame,
   longer while an answer is coming in), retries (`num_attempts`), and leaves `frame_gap` (300 ms) between the
   end of a frame it sent and the next. A request of the user goes ahead of start-up and polling. Owns the
   message id counter.
