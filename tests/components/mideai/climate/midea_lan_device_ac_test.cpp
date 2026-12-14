@@ -113,7 +113,8 @@ TEST(MideaLanDeviceAcClimateTest, TargetAndMode) {
 
 // test_set_attribute_eco_mode_resets_exclusive_modes, test_power_saving_control (boost): a preset ends the others.
 // CHANGED: midea-lan also clears comfort mode and power saving. Neither is a preset of the climate entity here (they
-// are binary sensors), so mideai sends them as the unit reported them (TODO.md).
+// are binary sensors), so mideai sends them as the unit reported them (TODO.md), except power saving when sleep ends:
+// some units report it with sleep and stay in sleep while it is sent back (dudanov/MideaUART#59).
 TEST(MideaLanDeviceAcClimateTest, PresetEndsTheOthers) {
   State state = in_mode(MODE_COOL, FAN_SPEED_AUTO);
   state.turbo = true;
@@ -129,7 +130,7 @@ TEST(MideaLanDeviceAcClimateTest, PresetEndsTheOthers) {
   EXPECT_FALSE(command.sleep);
   EXPECT_FALSE(command.freeze_protection);
   EXPECT_TRUE(command.comfort_mode);
-  EXPECT_TRUE(command.power_saving);
+  EXPECT_FALSE(command.power_saving);
 
   Change boost;
   boost.preset = CLIMATE_PRESET_BOOST;
