@@ -188,14 +188,14 @@ class MideaiClimateBootTest : public ::testing::Test {
     return this->now_ - start;
   }
 
-  static size_t count_(const ClimateCustomModes &modes, const char *name) {
+  static size_t count_of(const ClimateCustomModes &modes, const char *name) {
     return std::count_if(modes.begin(), modes.end(), [name](const char *m) { return std::strcmp(m, name) == 0; });
   }
   size_t freeze_protections_() {
-    return count_(this->climate_.get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION);
+    return count_of(this->climate_.get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION);
   }
   size_t fan_modes_(const char *name) {
-    return count_(this->climate_.get_traits().get_supported_custom_fan_modes(), name);
+    return count_of(this->climate_.get_traits().get_supported_custom_fan_modes(), name);
   }
 
   // Boots with a unit whose capabilities are one page with the one entry `id`, `value`; built as the units'

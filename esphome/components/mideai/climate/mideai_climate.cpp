@@ -31,16 +31,19 @@ void MideaiClimate::setup() {
   if (this->autoconf_) {
     const bool known = this->parent_->capabilities_used();
     const mideai_protocol::Capabilities &capabilities = this->parent_->link().capabilities();
-    if (!known || capabilities.freeze_protection)
+    if (!known || capabilities.freeze_protection) {
       this->set_supported_custom_presets(
           with_mode(this->get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION));
+    }
     // As msmart-ng: silent when reported, turbo (its MAX, 100) with custom speeds
-    if (!known || capabilities.fan_silent)
+    if (!known || capabilities.fan_silent) {
       this->set_supported_custom_fan_modes(
           with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_SILENT));
-    if (!known || capabilities.fan_custom)
+    }
+    if (!known || capabilities.fan_custom) {
       this->set_supported_custom_fan_modes(
           with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_TURBO));
+    }
   }
   this->parent_->add_on_response_callback([this](ResponseType type) { this->on_response_(type); });
   if (this->external_sensor_ != nullptr) {
