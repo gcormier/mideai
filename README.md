@@ -244,8 +244,9 @@ This component stands on years of reverse engineering by other people. Thank you
   the display and ioniser switches ([#2](https://github.com/maiksprenger/mideai/pull/2)), a read past the end of an
   empty properties payload ([#7](https://github.com/maiksprenger/mideai/pull/7)), the fan mode and preset shown when
   the unit reports a custom one the entity does not offer ([#6](https://github.com/maiksprenger/mideai/pull/6)),
-  and the climate entity publishing only when something changed
-  ([#10](https://github.com/maiksprenger/mideai/pull/10)).
+  the climate entity publishing only when something changed
+  ([#10](https://github.com/maiksprenger/mideai/pull/10)), and leaving sleep on units that report power saving
+  with it ([#4](https://github.com/maiksprenger/mideai/pull/4)).
 - Everyone who posted frames and logs from their units in the issues of
   [midea-msmart](https://github.com/mill1000/midea-msmart/issues) and
   [midea-ac-py](https://github.com/mill1000/midea-ac-py/issues). Each test names the issue its frame came from.
