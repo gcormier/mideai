@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# The Python tests: the hub's YAML (ESPHome's component_tests) and the layer checker (script/check_layers.py).
+set -euo pipefail
+dev="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.esphome-dev"
+[ -d "$dev/venv" ] || { echo "Run script/setup-dev first." >&2; exit 1; }
+cd "$dev"
+source venv/bin/activate
+python -m pytest -q --no-cov tests/component_tests/mideai "$(dirname "$dev")/tests/script" "$@"
