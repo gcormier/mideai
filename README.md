@@ -167,8 +167,7 @@ logger:
   baud_rate: 0  # the hardware UART talks to the AC
 
 external_components:
-  - source: github://maiksprenger/mideai@main
-    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons, mideai_switches, mideai_selects]
+  - source: github://maiksprenger/mideai@main  # every component in it: mideai loads the ones it needs
 
 uart:
   id: ac_uart
