@@ -108,8 +108,9 @@ private LAN address in the network status frame, kept as captured.
   positions as 0. Set properties with the prompt tone off, then vertical 50, was taken (result 0 for both
   entries) and answered with the angle; then horizontal 1 and vertical 1, the same. The poll reported each.
   With vertical swing switched on from the climate entity, the poll reported vertical 0 and horizontal still
-  1; with swing off again, vertical stayed 0. Whether the louvers moved where asked, and whether the unit
-  beeped, was not watched.
+  1; with swing off again, vertical stayed 0. Watched at the unit: the vertical louver went where asked, with
+  no beep (the remote beeps). The horizontal louver did not move, though the unit took and reported every
+  value; its remote has no button for it.
 
 ### `own_captures_authors_comfee_unit.cpp`
 

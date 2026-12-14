@@ -15,11 +15,14 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
-- The louver selects work on authors_first_dimstal_unit as far as the frames go (own_captures.md, 2026-12-14):
-  it takes set properties with the prompt tone off and reports the position. Still to check by eye: that the
-  louver goes where asked, that 1 is up (left) and 100 down (right) as midea-lan names them, and that the unit
-  stays silent. And whether a change with the remote shows in the poll. Greg Cormier's Senville moves its
-  louvers with dudanov/MideaUART#42 (prompt tone on) and does not report the position: check it there too.
+- The louver selects on authors_first_dimstal_unit (own_captures.md, 2026-12-14): the vertical one works,
+  silently. The horizontal one does nothing, though the unit lists 0x000A and takes and reports every value. So
+  0x000A is not enough to know a unit moves its horizontal louver. Find out whether horizontal swing moves it
+  (swing modes come from 0x0215 = 1 on this unit); if not, the unit lists both without having either. Then
+  decide whether more than 0x000A is needed to show the select, or an option to hide what a unit lists wrongly
+  (see "override capabilities" below). Until then, owners disable it in Home Assistant. Still open: whether a
+  change with the remote shows in the poll, and Greg Cormier's Senville (dudanov/MideaUART#42, prompt tone on,
+  no position reported).
 
 - A louver select keeps the last position when the unit reports 0, which it does while the louver swings, after
   the swing is switched off again, and before any position was set (authors_first_dimstal_unit, 2026-12-14). So
