@@ -13,11 +13,34 @@ static const char *const TAG = "mideai.climate";
 using namespace climate;
 using mideai_protocol::ResponseType;
 
+// The custom modes from the YAML with `name` after them, unless they list it already. As midea, which adds freeze
+// protection when the unit reports it.
+static std::vector<const char *> with_mode(const ClimateCustomModes &existing, const char *name) {
+  std::vector<const char *> modes(existing.begin(), existing.end());
+  for (const char *mode : modes) {
+    if (std::strcmp(mode, name) == 0)
+      return modes;
+  }
+  modes.push_back(name);
+  return modes;
+}
+
 void MideaiClimate::setup() {
-  // After the hub's can_proceed, so its capabilities are decided (D-023)
-  if (this->autoconf_ &&
-      (!this->parent_->capabilities_used() || this->parent_->link().capabilities().freeze_protection))
-    this->add_freeze_protection_();
+  // After the hub's can_proceed, so its capabilities are decided (D-023). Not known: all of them.
+  if (this->autoconf_) {
+    const bool known = this->parent_->capabilities_used();
+    const mideai_protocol::Capabilities &capabilities = this->parent_->link().capabilities();
+    if (!known || capabilities.freeze_protection)
+      this->set_supported_custom_presets(
+          with_mode(this->get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION));
+    // As msmart-ng: silent when reported, turbo (its MAX, 100) with custom speeds
+    if (!known || capabilities.fan_silent)
+      this->set_supported_custom_fan_modes(
+          with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_SILENT));
+    if (!known || capabilities.fan_custom)
+      this->set_supported_custom_fan_modes(
+          with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_TURBO));
+  }
   this->parent_->add_on_response_callback([this](ResponseType type) { this->on_response_(type); });
   if (this->external_sensor_ != nullptr) {
     this->parent_->set_follow_me(true);
@@ -40,18 +63,6 @@ void MideaiClimate::dump_config() {
 void MideaiClimate::on_response_(ResponseType type) {
   if (type == ResponseType::RESPONSE_TYPE_STATE)
     this->publish_unit_state_();
-}
-
-// As midea: freeze protection is added when the unit reports it, to the custom presets from the YAML.
-void MideaiClimate::add_freeze_protection_() {
-  const auto &existing = this->get_traits().get_supported_custom_presets();
-  for (const char *preset : existing) {
-    if (std::strcmp(preset, PRESET_FREEZE_PROTECTION) == 0)
-      return;
-  }
-  std::vector<const char *> presets(existing.begin(), existing.end());
-  presets.push_back(PRESET_FREEZE_PROTECTION);
-  this->set_supported_custom_presets(presets);
 }
 
 void MideaiClimate::publish_unit_state_() {

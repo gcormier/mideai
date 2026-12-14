@@ -472,10 +472,11 @@ done in time, or `start_on_boot: false`, which skips the wait) show every entity
   and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng), and wind
   on me and off me (0x0032, 0x0033; the link asks for them only where offered). Only
   where we are confident: the rest stays, data shown too often being better than data missing.
-- **The climate entity** (`autoconf`) adds the modes, presets and swing modes the unit reports, and freeze
-  protection, to the YAML's, read from the hub once its decision is made: the entity is set up only after the
+- **The climate entity** (`autoconf`) adds the modes, presets and swing modes the unit reports, freeze
+  protection, and silent and turbo fan (as msmart-ng: silent when 0x0210 says so, turbo, its MAX, only with
+  custom speeds), to the YAML's, read from the hub once its decision is made: the entity is set up only after the
   hub's `can_proceed`, so the capabilities have come and gone by then, and a callback would miss them (it did:
-  units offered no mode at all). Not known, it offers every mode, preset and swing mode the protocol can send.
+  units offered no mode at all). Not known, it offers every mode, preset, swing mode and custom fan mode the protocol can send.
 
 **Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at
 worst. ESPHome tells Home Assistant which entities there are once, when it connects, and an entity can only be

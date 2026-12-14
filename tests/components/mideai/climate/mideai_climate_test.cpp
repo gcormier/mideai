@@ -96,7 +96,8 @@ TEST_F(MideaiClimateTest, PowerOffIsShownAsOff) {
 // Traits
 
 // Without start_on_boot (a developer's setting) the capabilities are not known at boot: the entity offers every
-// mode, preset and swing mode the protocol can send, freeze protection, and the full temperature range.
+// mode, preset and swing mode the protocol can send, freeze protection, silent and turbo, and the full temperature
+// range.
 TEST_F(MideaiClimateTest, WithoutStartOnBootEverythingIsOffered) {
   ClimateTraits traits = this->climate_.get_traits();
   for (ClimateMode mode : {CLIMATE_MODE_OFF, CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT,
@@ -109,6 +110,8 @@ TEST_F(MideaiClimateTest, WithoutStartOnBootEverythingIsOffered) {
     EXPECT_TRUE(traits.supports_swing_mode(swing)) << swing;
   EXPECT_TRUE(traits.supports_fan_mode(CLIMATE_FAN_MEDIUM));
   EXPECT_TRUE(traits.supports_custom_preset(PRESET_FREEZE_PROTECTION));
+  EXPECT_TRUE(traits.supports_custom_fan_mode(FAN_MODE_SILENT));
+  EXPECT_TRUE(traits.supports_custom_fan_mode(FAN_MODE_TURBO));
   EXPECT_TRUE(traits.has_feature_flags(CLIMATE_SUPPORTS_CURRENT_TEMPERATURE));
   EXPECT_FLOAT_EQ(traits.get_visual_min_temperature(), 16.0f);
   EXPECT_FLOAT_EQ(traits.get_visual_max_temperature(), 30.0f);
@@ -185,10 +188,25 @@ class MideaiClimateBootTest : public ::testing::Test {
     return this->now_ - start;
   }
 
+  static size_t count_(const ClimateCustomModes &modes, const char *name) {
+    return std::count_if(modes.begin(), modes.end(), [name](const char *m) { return std::strcmp(m, name) == 0; });
+  }
   size_t freeze_protections_() {
-    const auto &presets = this->climate_.get_traits().get_supported_custom_presets();
-    return std::count_if(presets.begin(), presets.end(),
-                         [](const char *p) { return std::strcmp(p, PRESET_FREEZE_PROTECTION) == 0; });
+    return count_(this->climate_.get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION);
+  }
+  size_t fan_modes_(const char *name) {
+    return count_(this->climate_.get_traits().get_supported_custom_fan_modes(), name);
+  }
+
+  // Boots with a unit whose capabilities are one page with the one entry `id`, `value`; built as the units'
+  // pages are
+  void boot_with_capability_(uint16_t id, uint8_t value) {
+    std::vector<uint8_t> payload = {
+        0xB5, 0x01, static_cast<uint8_t>(id & 0xFF), static_cast<uint8_t>(id >> 8), 0x01, value, 0x00, 0x00};
+    payload.push_back(crc8(payload.data(), payload.size()));
+    const Frame frame = build_frame(DeviceType::DEVICE_TYPE_AIR_CONDITIONER, FrameType::FRAME_TYPE_QUERY,
+                                    payload.data(), payload.size());
+    this->boot_({hex_of(bytes_of(frame)).c_str()});
   }
 
   uint32_t now_{5000};
@@ -198,7 +216,8 @@ class MideaiClimateBootTest : public ::testing::Test {
 };
 
 // With no modes in the YAML, authors_first_dimstal_unit's capabilities give the modes, presets and swing modes it
-// reports, fan only and sleep, which every unit has, and freeze protection. A climate entity that heard of the
+// reports, fan only and sleep, which every unit has, freeze protection, and silent and turbo (custom fan
+// speeds, 0x0210 is 1). A climate entity that heard of the
 // capabilities only through the responses after its setup missed them all and offered no mode at all.
 TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
   this->boot_({CAPABILITIES, CAPABILITIES_2});
@@ -219,17 +238,16 @@ TEST_F(MideaiClimateBootTest, CapabilitiesAtBootGiveTheTraits) {
   EXPECT_FLOAT_EQ(traits.get_visual_max_temperature(), max_temperature(capabilities));
   ASSERT_TRUE(capabilities.freeze_protection);
   EXPECT_EQ(this->freeze_protections_(), 1u);
+  ASSERT_TRUE(capabilities.fan_custom);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_SILENT), 1u);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_TURBO), 1u);
 }
 
 // What the YAML lists stays beside what is reported: for a unit that does not report all it has.
 TEST_F(MideaiClimateBootTest, YamlListsStay) {
   this->climate_.set_supported_swing_modes({CLIMATE_SWING_HORIZONTAL});
-  // A unit that reports one capability, a filter reminder (0x0217), and no swing; built as the units' pages are
-  std::vector<uint8_t> payload = {0xB5, 0x01, 0x17, 0x02, 0x01, 0x01, 0x00, 0x00};
-  payload.push_back(crc8(payload.data(), payload.size()));
-  const Frame frame =
-      build_frame(DeviceType::DEVICE_TYPE_AIR_CONDITIONER, FrameType::FRAME_TYPE_QUERY, payload.data(), payload.size());
-  this->boot_({hex_of(bytes_of(frame)).c_str()});
+  // A unit that reports one capability, a filter reminder (0x0217), and no swing
+  this->boot_with_capability_(0x0217, 0x01);
   ASSERT_TRUE(this->hub_.capabilities_used());
   ASSERT_FALSE(this->hub_.link().capabilities().swing_horizontal);
   ClimateTraits traits = this->climate_.get_traits();
@@ -254,7 +272,31 @@ TEST_F(MideaiClimateBootTest, NoFreezeProtectionUnlessReported) {
   EXPECT_EQ(this->freeze_protections_(), 0u);
 }
 
-// Without autoconf the capabilities are not used: only the YAML, and no freeze protection.
+// Silent and turbo as msmart-ng offers them: silent when the unit reports it (0x0210 is 6 or 9), turbo (its MAX,
+// 100) only with custom speeds (0x0210 is 1). A unit that reports no fan speeds has neither.
+TEST_F(MideaiClimateBootTest, SilentAndTurboAsReported) {
+  this->boot_with_capability_(0x0210, 6);
+  ASSERT_TRUE(this->hub_.capabilities_used());
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_SILENT), 1u);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_TURBO), 0u);
+}
+
+TEST_F(MideaiClimateBootTest, NoSilentOrTurboUnlessReported) {
+  this->boot_with_capability_(0x0217, 0x01);
+  ASSERT_TRUE(this->hub_.capabilities_used());
+  EXPECT_TRUE(this->climate_.get_traits().get_supported_custom_fan_modes().empty());
+}
+
+// Silent and turbo are added once, beside the fan modes from the YAML, even when the YAML lists them too.
+TEST_F(MideaiClimateBootTest, SilentAndTurboAreAddedOnce) {
+  this->climate_.set_supported_custom_fan_modes({"Turbo"});
+  this->boot_({CAPABILITIES, CAPABILITIES_2});
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_SILENT), 1u);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_TURBO), 1u);
+  EXPECT_EQ(this->climate_.get_traits().get_supported_custom_fan_modes().size(), 2u);
+}
+
+// Without autoconf the capabilities are not used: only the YAML, and no freeze protection, silent or turbo.
 TEST_F(MideaiClimateBootTest, WithoutAutoconfTheCapabilitiesAreNotUsed) {
   this->climate_.set_autoconf(false);
   this->climate_.set_supported_modes({CLIMATE_MODE_HEAT});
@@ -262,6 +304,7 @@ TEST_F(MideaiClimateBootTest, WithoutAutoconfTheCapabilitiesAreNotUsed) {
   ClimateTraits traits = this->climate_.get_traits();
   EXPECT_FALSE(traits.supports_mode(CLIMATE_MODE_COOL));
   EXPECT_EQ(this->freeze_protections_(), 0u);
+  EXPECT_TRUE(traits.get_supported_custom_fan_modes().empty());
 }
 
 // A unit that does not send its capabilities in time: the boot goes on after the limit, and the entity offers
@@ -274,6 +317,8 @@ TEST_F(MideaiClimateBootTest, CapabilitiesNotKnownInTimeOfferEverything) {
   EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
   EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
   EXPECT_EQ(this->freeze_protections_(), 1u);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_SILENT), 1u);
+  EXPECT_EQ(this->fan_modes_(FAN_MODE_TURBO), 1u);
 }
 
 // Climate calls
@@ -361,6 +406,8 @@ TEST_F(MideaiClimateTest, CustomFanModeAndPresetAreShown) {
 // A custom fan speed or preset the YAML does not list cannot be shown. The closest standard one is, rather than
 // the one shown before: silent as low, turbo as high, freeze protection as none.
 TEST_F(MideaiClimateTest, UnlistedCustomFanModeAndPresetShowTheClosestStandardOne) {
+  // Setup adds silent and turbo while the capabilities are not known: here the unit does not offer them
+  this->climate_.set_supported_custom_fan_modes({});
   this->unit_sends_(hex_of(state_with(3, FAN_SPEED_MEDIUM)).c_str());
   ASSERT_TRUE(this->climate_.fan_mode.has_value());
   EXPECT_EQ(*this->climate_.fan_mode, CLIMATE_FAN_MEDIUM);
