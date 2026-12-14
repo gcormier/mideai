@@ -48,6 +48,8 @@ Status: **open** (undecided), **decided** (a decision, a default or an option, i
 | [C-28](#c-28) | Set state byte 22 bit 3: fresh air filter reset or not | decided: not sent for a filter reset |
 | [C-29](#c-29) | Property `0x0032`: is 2 wind off me | decided: yes, as Midea's Lua |
 | [C-30](#c-30) | Leaving dry mode: fan speed and the dry flag | decided: fan auto, the dry flag kept |
+| [C-31](#c-31) | Set state below 17 C: byte 2 | open |
+| [C-32](#c-32) | Replies with CRC-8 00 | decided: accepted after message id 00 |
 
 ## Responses
 
@@ -90,6 +92,8 @@ minus 12. midea-lan uses it only when the standard target is 17 or 17.5; msmart-
   `MideaLanDeviceAcTest.Model220F4047StandardDecoding`) sends byte 2 = 16.5 C and byte 13 = 23.5 C. Its indoor
   and outdoor temperatures are encoded in a way of its own too (midea-lan decodes them per model), so it does not
   show which byte the target is in.
+- A Bosch Climate 7000i ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) reports 16 C the same way,
+  byte 2 = 17 and byte 13 = 4 (`CommunityTracesBoschG103Test.SetStateSixteen`).
 - Decided: Midea's Lua. The made-up case now expects 16.0, as msmart-ng and the Lua read it.
 
 ### C-03
@@ -119,6 +123,9 @@ monitoring (`energy_stats` for 2 to 5, `energy_setting` for 3 and 5).
 - Evidence: our Comfee unit (`authors_comfee_unit`) reports `0x0216 = 1` and still answers group 4 with an energy
   counter that matches the Shelly metering its supply (2587 kWh against 2687 kWh), so 1 does not mean
   "no energy stats" there (`OwnCapturesAuthorsComfeeUnitTest.GroupFourEnergy`). The counter is BCD.
+- A Bosch Climate 7000i ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) reports `0x0216 = 0` and
+  answers group 4 with a binary energy counter that moves with the energy per mode it reports in properties 0x009C and
+  0x009D (`CommunityTracesBoschG103Test.GroupFourEnergy`, `TODO.md`).
 - Decided: energy monitoring, as Midea's Lua and app and msmart-ng. midea-lan's raw `electricity` value is
   dropped. The capability does not rule out energy readings: the device layer should try group 4 even when
   it says no (see `TODO.md`).
@@ -258,6 +265,9 @@ and `03`; midea-lan sends `41 81 00 ff` and zeros.
   with a `03` in byte 20. msmart-ng names byte 7 the temperature type (indoor 2, outdoor 3) but only ever
   sends indoor.
 - Both of our units answer both forms with the same full C0 state (2026-12-11).
+- Bosch's own Wi-Fi module for its Midea-built units, the IP-Gateway G10-3, sends msmart-ng's form, `41 81 00 ff 03 ff
+  00 02`, 12 zeros, the message id and CRC-8, every 7 s
+  ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)).
 - Decided: `41 81 00 ff` and 16 zeros, as the original module. `GetStateCommand` has no temperature type.
 
 ### C-11
@@ -328,6 +338,8 @@ hvacshark bus adapter send `00 00 00`.
   and `aa 0f ac … 03 03 b5 01 01 01 21 66`.
 - authors_comfee_unit answered `b5 01 11`, `b5 01 00` and `b5 01 01 00` with the same page (2026-12-10). authors_first_dimstal_unit and
   authors_comfee_unit answered the module's frames (2026-12-11).
+- The Bosch G10-3 ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) asks for the second page with `b5 01
+  01` and a message id (C-15). So the Midea module's `b5 01 01 01` may be the same, with 01 as its message id.
 - Decided: `b5 01 00` and `b5 01 01 01`, as the module.
 
 ### C-19
@@ -336,6 +348,8 @@ hvacshark bus adapter send `00 00 00`.
 
 - Tests: `NodeMideahvacSetStateTest`.
 - Midea's own Wi-Fi module sends 0 in all 71 of its set state frames.
+- The Bosch G10-3 sends 0 in all 36 of its set state frames
+  ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)).
 - Decided: 0, as the module. Bits 0x01 (comfort mode) and 0x08 (independent aux heat) are midea-lan's.
 
 ### C-22
@@ -409,6 +423,9 @@ leaves the byte 0. Midea's own Wi-Fi module sends `9e` in all 71 of its set stat
 - The module's `9e` does not follow the Lua: it is sent in every mode, with byte 20 mostly 00, and on a unit
   with lower louvres it may switch them off. Its own unit reports 00 in bytes 19 and 20 in all 247 state
   replies.
+- The Bosch G10-3 sends 00 in bytes 19 and 20 in all 36 of its set state frames, dry mode included
+  ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)). Its unit lists target humidity (0x021F = 3) and
+  reports 00 there too. In dry mode mideai would send 40 there, its default when the unit reports none.
 - authors_first_dimstal_unit does not support a target humidity (capability 0x021F is 0); authors_comfee_unit does not report it. Both
   report 00 in bytes 19 and 20. No unit of ours can show a difference, so this was not tested.
 - Decided, untested: as the Lua. The target humidity in dry and smart dry mode only, bit 7 never set, as we
@@ -497,6 +514,22 @@ both as the unit reported them.
 - Decided: leaving dry or smart dry for another mode sends fan auto, whatever fan the same call asks for (a later
   call sets it). The dry flag stays as the unit reported it, as Midea's Lua: what it does is open (`TODO.md`).
 
+### C-31
+
+**Set state below 17 C: byte 2.** msmart-ng and midea-lan put the target minus 12 in byte 18 and leave the
+temperature bits of byte 2 at 0, which a unit that reads only byte 2 takes as 16 C. The Bosch G10-3 puts 17 in
+byte 2 (low nibble 1) and 4 in byte 18.
+
+- Tests: `EdgeCasesCommandTest.SetStateTargetOutsideByteTwo`, `MideaLanSetStateTest.LowTemperatureExtension`,
+  `CommunityTracesBoschG103Test.SetStateSixteen`.
+- Evidence: the G10-3 on a Bosch Climate 7000i ([mideai#11](https://github.com/maiksprenger/mideai/issues/11),
+  `04_soll_16`), 16 C in heat: `40 03 81 66 …`, byte 18 `04`. The unit took it and reported 16 C as it always does,
+  byte 2 = 17 and byte 13 = 4 (C-02). Every other set state the module sent, one per app action, is ours byte for byte
+  (`CommunityTracesBoschG103SetStateTest`).
+- The module's form mirrors what units report, and a unit that ignores byte 18 would get 17 C, not 16 C.
+  Midea's Lua is not checked yet.
+- Open: [#16](https://github.com/maiksprenger/mideai/issues/16), with #3 and the Schlafhaus unit's minimum.
+
 ## Framing
 
 ### C-15
@@ -510,6 +543,9 @@ query, C-11).
 - Midea's own Wi-Fi module and its 2024 Lua plugin put a message id in the `41` queries (state, group data)
   and in the B1 properties query, but none in the B5 capabilities queries: they are fixed frames, the
   CRC-8 right after the data. Both of our units answer the B5 queries without one (2026-12-11).
+- The Bosch G10-3 ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) puts a message id in every query, B5
+  included: `b5 01 00 01 e5` and `b5 01 01 02 c3`, ids 01 and 02 after mains on, followed by the state query with 03.
+  Its unit answered both.
 - Decided: by command, as the module. A message id in the `41` and B1 queries; none in B5. The electronic
   id query and the network status have neither a message id nor a CRC-8 (C-20, C-21).
 
@@ -532,6 +568,10 @@ captured responses have 2, 3 or 8, which is what the unit sends, not what it nee
   authors_comfee_unit (answers with 3) gave byte-identical replies for every version, apart from live sensor bytes;
   authors_comfee_unit also answered state queries with byte 3 = 0 and with the XOR. So on these units the version
   does not change the reply.
+- Evidence, the Bosch G10-3 ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)), to a unit that answers
+  with 8: 0 for the state query (`41 81`); 2 for group data (`41 21`) and the network status; 3 for set state (0x40),
+  0xB1, 0xB5, 0xA0 and 0x90. Its unit put 8 in every reply. So two original modules differ in all but B5, A0 and the
+  network status.
 - Decided: as the original module, by command (`header_protocol_version` in `frame.h`): 0 for 0x40, 0x41
   and 0xB1; 3 for 0xB5 and 0xA0; 2 for 0xB0 and the network status; 0 for the electronic id query. Fixed
   values, not the unit's: the module sends 0 and 3 to a unit with version 2, and our units do not mind.
@@ -549,6 +589,8 @@ commented out. midea-uart sends 0, and the XOR in its electronic id query.
   status (0x0D), its answer to the unit's network status query (0x63) and 0x65. The unit always sends 0.
   Units answer both forms: the module's 0 on that unit, msmart-ng's and midea-lan's 0 over LAN, MideaUART's
   XOR on every ESPHome install, our two units included. So units ignore it.
+- The Bosch G10-3 ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) does the same: 0 in its commands and
+  queries, the XOR in the network status (`aa 1e ac b2`).
 - Decided: as the original module (`header_byte3` in `frame.h`). The `byte3_mode` setting is gone.
 
 - Tests: `CommunityTracesMideaUartPr60Test.FollowMeFrame`.
@@ -577,6 +619,8 @@ appends one; node-mideahvac's network status command and midea-uart send none.
   ([blaueis-hvacshark-traces](https://github.com/fabcoded/blaueis-hvacshark-traces/tree/67a66c21686ec1319ae7fdbc31097099cbcf8a35/Midea-XtremeSaveBlue-logicanalyzer), sessions 4 and 6 to 13). midea-uart and node-mideahvac's command copy
   that form. MideaUART's form, with the CRC-8, is accepted too: both of our units get it every 2 minutes
   and show the Wi-Fi symbol.
+- The Bosch G10-3 sends it without a CRC-8 too, every few minutes and in answer to the unit's 0x63
+  ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)).
 - Data bytes: the module, connected to the cloud, sends `01 01 04 <ip> ff 00 00 00 00 01 00 09 00 03 00 00 00`:
   router connected, cloud connected, no local client, and in the reserved bytes 12 to 16 `01 00 09 00 03`,
   meaning unknown (while it is still connecting: router `02`, cloud `01`). MideaUART sends cloud connected
@@ -585,3 +629,24 @@ appends one; node-mideahvac's network status command and midea-uart send none.
 - Decided: no CRC-8, as the original module. The data bytes are node-mideahvac's, which describe a local LAN
   bridge truthfully; the Wi-Fi symbol does not follow the cloud and LAN bytes. `NetworkStatusCommand` in
   `command.h` documents each byte. To check: that the Wi-Fi symbol stays on with our component (`TODO.md`).
+
+### C-32
+
+**Replies with CRC-8 00.** We reject a reply whose last payload byte is neither its CRC-8 nor its checksum,
+as msmart-ng does. Properties responses are not checked.
+
+- Tests: `CommunityTracesBoschG103Test.ZeroCrcAccepted`, `CommunityTracesBoschG103Test.ZeroCrcNeedsZeroMessageId`,
+  `CommunityTracesBoschG103Test.ZeroCrcOneBytePayload`, `CommunityTracesBoschG103Test.Capabilities`.
+- Evidence: a Bosch Climate 7000i ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) ends 129 of the 2444
+  replies in its captures with message id 00 and CRC-8 00, the frame checksum right. Every kind of reply: state, group
+  data, properties, an A3 report, and both capabilities pages after mains on. They come in runs, four or five replies
+  in a row over about 3 s, about once a minute. The Bosch G10-3 took them and asked for nothing again.
+- Why not transmission errors: the frame checksum, which covers the zeros, is right on all 128 (a garbled
+  byte breaks it); the line is clean otherwise (1 bad frame in 4999, cut off at the end of a file); it is always
+  `00 00` in those two places; the rest of the reply matches the good replies around it; and the runs come on
+  a schedule. Not ruled out: a tool rewriting the bytes and the checksum before the zip.
+- Rejected, they cost a reply in twenty on that unit, and the capabilities when they come like this at boot
+  (D-023: every entity is then shown).
+- Decided: a CRC-8 of 00 is accepted when the message id before it is 00 too. The frame checksum is still
+  checked, so a garbled reply still needs the right checksum and two zero bytes in exactly those places to get
+  through.

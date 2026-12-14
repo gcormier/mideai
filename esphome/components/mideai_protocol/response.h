@@ -58,7 +58,8 @@ struct ParseResult {
 };
 
 // Validates a whole air conditioner frame and decodes it into state or capabilities. The payload
-// CRC is not checked for properties responses, because some units send a wrong one. Capabilities
+// CRC is not checked for properties responses, because some units send a wrong one, and a CRC-8 of 00 after
+// a message id of 00 is accepted, as some units send that now and then (C-32). Capabilities
 // are only decoded from query frames; some units send unrequested ones with another frame type.
 ParseResult parse_frame(const uint8_t *frame, size_t length, State &state, Capabilities &capabilities,
                         const ParseOptions &options = {});
