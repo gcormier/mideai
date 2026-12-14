@@ -219,7 +219,8 @@ script/lint        # ruff and clang-format, using ESPHome's configs, and the lay
 script/clang-tidy  # clang-tidy with ESPHome's checks, after script/test
 ```
 
-Runs on ESP32 (Arduino and ESP-IDF) and ESP8266, as `midea` does
+Needs to be compiled against dev version of ESPHome, requires features that will only be released in the first 2027 release.
+Runs on ESP32 (Arduino and ESP-IDF) and ESP8266.
 
 ## Standing on the shoulders of giants
 
