@@ -335,6 +335,11 @@ static bool property_offered(const Capabilities &capabilities, mideai_protocol::
       return capabilities.wind_on_me;
     case mideai_protocol::PropertyId::PROPERTY_ID_WIND_OFF_ME:
       return capabilities.wind_off_me;
+    // The louver positions (0x0009, 0x000A), as midea-lan asks for them: only on a unit that lists them
+    case mideai_protocol::PropertyId::PROPERTY_ID_SWING_UD_ANGLE:
+      return capabilities.swing_vertical_angle;
+    case mideai_protocol::PropertyId::PROPERTY_ID_SWING_LR_ANGLE:
+      return capabilities.swing_horizontal_angle;
     default:
       return true;
   }

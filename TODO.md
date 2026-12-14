@@ -15,6 +15,20 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
+- The louver selects on authors_first_dimstal_unit (own_captures.md, 2026-12-14): the vertical one works,
+  silently. The horizontal one does nothing, though the unit lists 0x000A and takes and reports every value. So
+  0x000A is not enough to know a unit moves its horizontal louver. Horizontal swing does not move it either,
+  though the unit lists it (0x0215 = 1) and reports it on: the unit lists both without having either, so the
+  climate entity offers horizontal and both swing that do nothing. Decide on an option to hide what a unit
+  lists wrongly (see "override capabilities" below). Until then, owners disable the select in Home Assistant. The remote's five
+  positions are the selects' five values, and the select follows them. Still open: Greg Cormier's Senville
+  (dudanov/MideaUART#42, prompt tone on, no position reported).
+
+- A louver select keeps the last position when the unit reports 0, which it does while the louver swings, after
+  the swing is switched off again, and before any position was set (authors_first_dimstal_unit, 2026-12-14). So
+  after a swing it shows a position the louver is not in. Consider an option for "no position", or clearing the
+  select's state, once we know what a unit does with 0 sent (midea-lan sends it as "off").
+
 - The display switch sends no toggle while the unit is off, as authors_first_dimstal_unit ignores it then (C-26).
   Check on another unit that it does the same, and does not keep the toggle for when it is switched on.
 
@@ -58,7 +72,7 @@
   bit 2, midea-lan's `dry`, the `dry_clean` binary sensor). Check on a unit: switch coil drying on and off with
   the remote or the app and watch the flag, and whether the indoor fan runs on after switching off. Then name the
   binary sensor after what it is, and consider a switch (set state has the same bit).
-- More from the properties (swing angles, fresh air, iECO, breezeless): the link polls them since self clean, so
+- More from the properties (fresh air, iECO, breezeless): the link polls them since self clean, so
   a flag is one line in `binary_sensor_mapping.cpp`. The sub-protocol (fresh filter, humidify) and PMV need
   queries the link does not send yet. Smart eye comes only in unrequested reports.
 - Check that a mode change and switching on with the remote keep follow me on (C-22). From Home Assistant

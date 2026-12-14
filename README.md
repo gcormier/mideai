@@ -101,10 +101,29 @@ mideai:
   supported_switches: [display]
 ```
 
-### Entities the unit does not offer
+### Selects
+
+| Select | What |
+| ------ | ---- |
+| `vertical_louver` | Moves the louver up and down to one of five positions, from Up to Down, which stops its swing |
+| `horizontal_louver` | The same left and right, from Left to Right |
+
+A select is shown only on units whose capabilities list the louver position: vertical (0x0009) and horizontal
+(0x000A). It shows the position as soon as it is sent, as not every unit reports it; a unit that does moves it
+to what it reports, also after a change with the remote. While the louver swings, and after the swing is
+switched off again, the unit reports no position, and the select keeps the last one. Some units list a louver
+they cannot move (docs/devices.md): disable its select in Home Assistant. A unit that moves its louvers without
+listing them gets them with:
+
+```yaml
+mideai:
+  supported_selects: [vertical_louver, horizontal_louver]
+```
+
+## Entities the unit does not offer
 
 To know what a unit offers, `mideai` waits at boot until it has sent its capabilities, a few seconds and at most
-10, before Wi-Fi starts. Then it hides the buttons and switches the unit does not list, and the sensors it says it lacks:
+10, before Wi-Fi starts. Then it hides the buttons, switches and selects the unit does not list, and the sensors it says it lacks:
 
 | Hidden | When the unit's capabilities say |
 | ------ | -------------------------------- |
@@ -149,7 +168,7 @@ logger:
 
 external_components:
   - source: github://maiksprenger/mideai@main
-    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons, mideai_switches]
+    components: [mideai, mideai_link, mideai_protocol, mideai_sensors, mideai_binary_sensors, mideai_buttons, mideai_switches, mideai_selects]
 
 uart:
   id: ac_uart
@@ -174,7 +193,7 @@ climate:
     beeper: false
 ```
 
-Every sensor, binary sensor, button and switch in the tables above is created by the `mideai:` block with no further YAML,
+Every sensor, binary sensor, button, switch and select in the tables above is created by the `mideai:` block with no further YAML,
 and the technical ones start disabled in Home Assistant. The climate entity offers the modes, presets and swing modes the unit
 reports at boot (`autoconf`, on by default), silent and turbo fan when it reports them, and fan only and sleep,
 which every unit has: nothing to list. `supported_modes`, `supported_presets`, `supported_swing_modes`,

@@ -204,6 +204,20 @@ bool Mideai::set_ioniser(bool on) {
   return true;
 }
 
+bool Mideai::set_louver(mideai_protocol::PropertyId id, uint8_t angle) {
+  mideai_protocol::SetPropertiesCommand command;
+  // The prompt tone first, then the angle, as dudanov/MideaUART#42 sends them, which moves the louvers of Greg
+  // Cormier's Senville (maiksprenger/mideai#5); off, as the climate entity's beeper is by default. msmart-ng sends it
+  // after the angle, midea-lan not at all.
+  command.add({mideai_protocol::PropertyId::PROPERTY_ID_BUZZER, 0});
+  command.add({id, angle});
+  if (!this->link_.request(command.to_frame(this->link_.next_message_id()))) {
+    ESP_LOGW(TAG, "Louver not moved: the request queue is full");
+    return false;
+  }
+  return true;
+}
+
 bool Mideai::reset_filter() {
   if (!this->link_.capabilities().filter_reminder()) {
     ESP_LOGW(TAG, "Filter not reset: the unit does not list a filter reminder in its capabilities, or they are not "

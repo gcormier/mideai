@@ -68,6 +68,7 @@ ENTITIES = (
     "mideai_binary_sensors",
     "mideai_buttons",
     "mideai_switches",
+    "mideai_selects",
 )
 OURS = re.compile(r"^esphome/components/(mideai[a-z_]*(?:/[a-z_]+)?)/[^/]+$")
 

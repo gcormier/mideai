@@ -79,6 +79,10 @@ class Mideai : public Component, public uart::UARTDevice, public mideai_link::Li
   // still on its way (Link::set_state_base), once the unit's state is known; nothing is sent when it will be so
   // already. False, with a warning, when it is not sent.
   bool set_ioniser(bool on);
+  // Moves a louver to a position: set properties (0xB0) with the prompt tone off, then the swing angle property `id`
+  // (0x0009 or 0x000A) as `angle`, which stops its swing. Not gated on the capabilities: the louver selects are shown
+  // by them, or by the YAML (supported_selects). False, with a warning, when it is not sent.
+  bool set_louver(mideai_protocol::PropertyId id, uint8_t angle);
   // An entity shown only on units whose capabilities offer it: `supported` decides once, at boot, when
   // can_proceed lets the boot go on. Capabilities not known by then (no start_on_boot, the start-up not done in
   // time, or no capabilities answer) show every entity: better too many than too few. Before setup.

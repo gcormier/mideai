@@ -361,7 +361,7 @@ compile time).
 
 **What is measured:** each component with its own tests. The hub's run (`mideai`) also measures the climate
 platform (`mideai/climate/`), the sensors (`mideai_sensors/`), the binary sensors (`mideai_binary_sensors/`) and
-the buttons (`mideai_buttons/`) and the switches (`mideai_switches/`), whose tests run with it (`MEASURED` in
+the buttons (`mideai_buttons/`), the switches (`mideai_switches/`) and the selects (`mideai_selects/`), whose tests run with it (`MEASURED` in
 `script/coverage.py`).
 
 
@@ -402,8 +402,8 @@ data in a frame of type 0x63, as the original module (C-16, C-17) and midea-uart
 
 ## D-021: Every sensor, created by the hub; dead groups are dropped
 
-`mideai:` creates every sensor, binary sensor, button and switch itself (`mideai_sensors`, `mideai_binary_sensors`,
-`mideai_buttons`, `mideai_switches`); there is no `sensor: platform: mideai` or the like, and no key for them in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
+`mideai:` creates every sensor, binary sensor, button, switch and select itself (`mideai_sensors`, `mideai_binary_sensors`,
+`mideai_buttons`, `mideai_switches`, `mideai_selects`); there is no `sensor: platform: mideai` or the like, and no key for them in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
 rename, enable and disable them there. Every group a sensor needs is polled every 30 s. A group the unit leaves
 unanswered `dead_group_polls` (3) polls in a row, each with every attempt, is not asked for again until the next
 start, and the shell logs it once.
@@ -466,6 +466,9 @@ done in time, or `start_on_boot: false`, which skips the wait) show every entity
   display, C-26, without 0x0224), so the hub's `supported_switches` shows the ones it lists whatever the unit
   reports: the owner knows better. While a switch is shown, the binary sensor of the same flag is hidden, as the
   switch shows the same; with the capabilities not known, both are.
+- **Selects** are shown only when the unit lists the louver position they move: vertical (0x0009) and
+  horizontal (0x000A). The hub's `supported_selects` shows the ones it lists whatever the unit reports, as for
+  the switches.
 - **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
   says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
   setpoint (0x021F as 0), the self clean binary sensor (0x0039), the ioniser (0x021E, msmart-ng's purifier)
