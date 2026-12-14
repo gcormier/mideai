@@ -15,6 +15,17 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
+- The louver selects (0x0009, 0x000A) are built from msmart-ng, midea-lan and dudanov/MideaUART#42, not seen on
+  a unit of ours yet. Check on authors_first_dimstal_unit, which lists both, with `log_frames`: that it takes set
+  properties with the prompt tone off and stays silent, that the louver stops swinging and goes where asked, that
+  1 is up (left) and 100 down (right) as midea-lan names them, what its answer and the properties poll report, and
+  whether a change with the remote shows. Then keep the frames as tests (`own_captures.md`). Greg Cormier's
+  Senville moves its louvers with MideaUART#42 (prompt tone on) and does not report the position: check it there
+  too.
+
+- While a louver swings, its select keeps the last position: the unit reports 0, which is no position. Consider
+  an option for it, once we know what a unit does with 0 sent (midea-lan sends it as "off").
+
 - The display switch sends no toggle while the unit is off, as authors_first_dimstal_unit ignores it then (C-26).
   Check on another unit that it does the same, and does not keep the toggle for when it is switched on.
 
@@ -58,7 +69,7 @@
   bit 2, midea-lan's `dry`, the `dry_clean` binary sensor). Check on a unit: switch coil drying on and off with
   the remote or the app and watch the flag, and whether the indoor fan runs on after switching off. Then name the
   binary sensor after what it is, and consider a switch (set state has the same bit).
-- More from the properties (swing angles, fresh air, iECO, breezeless): the link polls them since self clean, so
+- More from the properties (fresh air, iECO, breezeless): the link polls them since self clean, so
   a flag is one line in `binary_sensor_mapping.cpp`. The sub-protocol (fresh filter, humidify) and PMV need
   queries the link does not send yet. Smart eye comes only in unrequested reports.
 - Check that a mode change and switching on with the remote keep follow me on (C-22). From Home Assistant

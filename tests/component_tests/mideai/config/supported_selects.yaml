@@ -1,0 +1,15 @@
+esphome:
+  name: test
+
+esp8266:
+  board: d1_mini
+
+uart:
+  id: ac_uart
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 9600
+
+mideai:
+  id: ac
+  supported_selects: [horizontal_louver]

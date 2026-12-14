@@ -162,16 +162,23 @@ the toggle (C-26). Ioniser: the hub sends set state built on
 `Link::set_state_base`, with byte 9, 0x20. Each switch is shown only when the capabilities offer it
 (`switch_supported`), or always when the hub's `supported_switches` lists it; while it is shown, the binary
 sensor of the same flag is hidden (D-023).
+
+The selects are made the same way: `mideai_selects` makes one per louver, vertical and horizontal. The hub sends
+set properties with the prompt tone off and the swing angle property (0x0009, 0x000A) as one of five values (1,
+25, 50, 75, 100, msmart-ng's `SwingAngle`), and the select shows it at once, as not every unit reports it. The
+properties poll asks for the angles on units that list them, and a reported value moves the select to the nearest
+position; 0 (swinging) leaves it. Each select is shown only when the capabilities offer it (`louver_supported`), or
+always when the hub's `supported_selects` lists it (D-023).
 Tests with the shell's, in `tests/components/mideai/`, since the hub loads them.
 
 ## 4. Configuration layer
 
 **What it is:** the Python side: the YAML schema, validation, and the code generation that creates and wires
 up the C++ objects. A `mideai:` hub holds the UART and the device options and creates the sensors, binary
-sensors, buttons and switches; the climate entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
+sensors, buttons, switches and selects; the climate entity is a platform that points at it with `mideai_id` (D-006, D-018, D-021).
 
 Here one dependency runs the other way: the shell's `mideai/__init__.py` imports `mideai_sensors`,
-`mideai_binary_sensors`, `mideai_buttons` and `mideai_switches`, so the hub's schema can hold their options and its `to_code` can
+`mideai_binary_sensors`, `mideai_buttons`, `mideai_switches` and `mideai_selects`, so the hub's schema can hold their options and its `to_code` can
 create them (D-021). This is how ESPHome creates a hub's child entities, and it stays in Python: it decides what
 gets built, not what the C++ uses. The shell's C++ knows none of the entities: they register with
 `add_on_response_callback` and ask for the data they need with `add_poll_group` and `add_poll_property`.
@@ -190,6 +197,7 @@ esphome/components/
   mideai_binary_sensors/ 3. and 4. Binary sensors, created by the hub
   mideai_buttons/       3. and 4. Buttons, created by the hub
   mideai_switches/      3. and 4. Switches, created by the hub
+  mideai_selects/       3. and 4. Selects, created by the hub
 tests/components/
   mideai_protocol/      protocol unit tests
   mideai_link/          device core unit tests

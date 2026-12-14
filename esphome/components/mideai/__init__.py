@@ -4,6 +4,7 @@ import esphome.codegen as cg
 from esphome.components import (
     mideai_binary_sensors,
     mideai_buttons,
+    mideai_selects,
     mideai_sensors,
     mideai_switches,
     uart,
@@ -31,6 +32,8 @@ AUTO_LOAD = [
     "mideai_buttons",
     "switch",
     "mideai_switches",
+    "select",
+    "mideai_selects",
 ]
 
 CONF_FRAME_GAP = "frame_gap"
@@ -76,6 +79,8 @@ CONFIG_SCHEMA = (
     .extend(mideai_buttons.HUB_SCHEMA)
     # Every switch, created here (mideai_switches), and supported_switches
     .extend(mideai_switches.HUB_SCHEMA)
+    # Every select, created here (mideai_selects), and supported_selects
+    .extend(mideai_selects.HUB_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA)
     .extend(uart.UART_DEVICE_SCHEMA)
 )
@@ -105,6 +110,7 @@ async def to_code(config):
     await mideai_switches.to_code_for_hub(
         var, config, config[mideai_binary_sensors.CONF_BINARY_SENSORS]
     )
+    await mideai_selects.to_code_for_hub(var, config)
 
 
 def _raw_action_schema():

@@ -65,7 +65,7 @@ def config_prefix() -> str:
 
 
 # The source folders each run measures: its own, and those whose tests run with it (the climate platform and
-# the sensors, binary sensors, buttons and switches, which the hub loads, are tested with the hub)
+# the sensors, binary sensors, buttons, switches and selects, which the hub loads, are tested with the hub)
 MEASURED = {
     "mideai": [
         "mideai",
@@ -74,6 +74,7 @@ MEASURED = {
         "mideai_binary_sensors",
         "mideai_buttons",
         "mideai_switches",
+        "mideai_selects",
     ],
 }
 
