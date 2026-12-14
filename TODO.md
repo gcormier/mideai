@@ -15,16 +15,16 @@
   binary sensors show them. Lua sets 0x0032 to 1 or 2 by series (wind off me on the YB
   series); check on a unit which one it takes.
 
-- The louver selects (0x0009, 0x000A) are built from msmart-ng, midea-lan and dudanov/MideaUART#42, not seen on
-  a unit of ours yet. Check on authors_first_dimstal_unit, which lists both, with `log_frames`: that it takes set
-  properties with the prompt tone off and stays silent, that the louver stops swinging and goes where asked, that
-  1 is up (left) and 100 down (right) as midea-lan names them, what its answer and the properties poll report, and
-  whether a change with the remote shows. Then keep the frames as tests (`own_captures.md`). Greg Cormier's
-  Senville moves its louvers with MideaUART#42 (prompt tone on) and does not report the position: check it there
-  too.
+- The louver selects work on authors_first_dimstal_unit as far as the frames go (own_captures.md, 2026-12-14):
+  it takes set properties with the prompt tone off and reports the position. Still to check by eye: that the
+  louver goes where asked, that 1 is up (left) and 100 down (right) as midea-lan names them, and that the unit
+  stays silent. And whether a change with the remote shows in the poll. Greg Cormier's Senville moves its
+  louvers with dudanov/MideaUART#42 (prompt tone on) and does not report the position: check it there too.
 
-- While a louver swings, its select keeps the last position: the unit reports 0, which is no position. Consider
-  an option for it, once we know what a unit does with 0 sent (midea-lan sends it as "off").
+- A louver select keeps the last position when the unit reports 0, which it does while the louver swings, after
+  the swing is switched off again, and before any position was set (authors_first_dimstal_unit, 2026-12-14). So
+  after a swing it shows a position the louver is not in. Consider an option for "no position", or clearing the
+  select's state, once we know what a unit does with 0 sent (midea-lan sends it as "off").
 
 - The display switch sends no toggle while the unit is off, as authors_first_dimstal_unit ignores it then (C-26).
   Check on another unit that it does the same, and does not keep the toggle for when it is switched on.

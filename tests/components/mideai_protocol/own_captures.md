@@ -104,6 +104,12 @@ private LAN address in the network status frame, kept as captured.
   power read 372 to 377 W beside the Shelly's 411 W for the whole unit. Group 5 byte 13 counted in 64 s steps
   (2560, 2624, 2688 s) and bytes 14 and 15 gave 3690 compressor hours. Group 11 byte 12 was `f0` (240), as in
   msmart-ng's frame; what it means is open.
+- 2026-12-14, the louver selects (PR #12), heating at 21 C, swing off: the properties poll reported both louver
+  positions as 0. Set properties with the prompt tone off, then vertical 50, was taken (result 0 for both
+  entries) and answered with the angle; then horizontal 1 and vertical 1, the same. The poll reported each.
+  With vertical swing switched on from the climate entity, the poll reported vertical 0 and horizontal still
+  1; with swing off again, vertical stayed 0. Whether the louvers moved where asked, and whether the unit
+  beeped, was not watched.
 
 ### `own_captures_authors_comfee_unit.cpp`
 
