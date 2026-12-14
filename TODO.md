@@ -119,13 +119,15 @@
       units that list them; the link would poll them as it polls the other properties. And find out what
       0x009C = 2 and 0x009D = 0 in the capabilities mean, as both answer.
 
-- Sleep on the Bosch Climate 7000i ([#11](https://github.com/maiksprenger/mideai/issues/11)): set with byte 10 bit 0
-  alone, the unit answers with byte 8 bit 3 (midea-lan's power saving) and byte 9 bit 6 set as well, so mideai shows
-  power saving on while sleep is on, and sends it back in the next set state (D-018). Find out whether byte 8 bit 3 is
-  power saving or part of sleep on units that have both, and what byte 9 bit 6 is.
+- Sleep on the Bosch Climate 7000i ([#11](https://github.com/maiksprenger/mideai/issues/11)): set with byte 10
+  bit 0 alone, the unit answers with byte 8 bit 3 (power saving) and byte 9 bit 6 as well, as
+  dudanov/MideaUART#59 reported of another unit. Leaving sleep already clears power saving (#4), and the G10-3
+  does the same: its frame leaving sleep sends byte 8 and 9 as 00. Still open: the `power_saving` binary sensor
+  shows on during sleep on such units; what byte 9 bit 6 is; and whether sending byte 8 bit 3 back while
+  staying in sleep is right (no capture has a change made during sleep).
 
-- C-31: send 16 C (and below 17) with 17 in byte 2 as well as the target minus 12 in byte 18, as the Bosch
-  G10-3 does? Try it on our units, and check Midea's Lua. Also look at Schlafhaus with it (below).
+- C-31, with #3 and Schlafhaus (below): targets below 17 C, see
+  [#16](https://github.com/maiksprenger/mideai/issues/16).
 
 - The Bosch G10-3's polling, for the device layer (D-018): one property per B1 query about every 0.6 s, in
   turn (0x42, 0xA7, 0x8D, 0x8E, 0x95, 0x8F, 0x010C, 0xAB, 0xA5, and 0x9C and 0x9D every 30 s), the state every
@@ -152,6 +154,7 @@
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
 - Investigate Schlafhaus AC: mideai shows 16 degrees, but the unit doesn't accept anything lower than 17 degrees for heat
+  ([#16](https://github.com/maiksprenger/mideai/issues/16))
 
 ## Stretch goals
 

@@ -205,8 +205,9 @@ TEST(CommunityTracesBoschG103Test, StateTurbo) {
 
 // Sleep is sent in byte 10 bit 0 alone. The unit answers with byte 10 bit 0, and also byte 8 = 08 and byte 9
 // = 40, which it did not report before.
-// Byte 8 bit 3 is midea-lan's power saving, so mideai reads power saving on as well; byte 9 bit 6 is not
-// decoded. Whether that is right on this unit is open (TODO.md).
+// Byte 8 bit 3 is midea-lan's power saving, so mideai reads power saving on as well, as dudanov/MideaUART#59
+// saw on another unit; the climate entity clears it when sleep ends (#4), as this module does in its frame
+// leaving sleep (10_nacht_aus). Byte 9 bit 6 is not decoded (TODO.md).
 TEST(CommunityTracesBoschG103Test, StateSleep) {
   State state;
   EXPECT_EQ(parse_hex("aa28ac00000000000802c00184667f7f00000840015f3d08707600000000000000045802000003ec59", state).type,

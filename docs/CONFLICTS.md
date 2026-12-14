@@ -528,7 +528,7 @@ byte 2 (low nibble 1) and 4 in byte 18.
   (`CommunityTracesBoschG103SetStateTest`).
 - The module's form mirrors what units report, and a unit that ignores byte 18 would get 17 C, not 16 C.
   Midea's Lua is not checked yet.
-- Open. To try on our units: 16 C in the module's form.
+- Open: [#16](https://github.com/maiksprenger/mideai/issues/16), with #3 and the Schlafhaus unit's minimum.
 
 ## Framing
 
