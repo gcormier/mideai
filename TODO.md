@@ -24,6 +24,13 @@
   positions are the selects' five values, and the select follows them. Still open: Greg Cormier's Senville
   (dudanov/MideaUART#42, prompt tone on, no position reported).
 
+- The Schlafhaus unit (2026-12-14) steps both louvers with its remote, one step a press, and swings both ways,
+  but lists neither louver position (0x0009, 0x000A), so its selects are hidden. Forced with supported_selects,
+  set properties (0xB0) went unanswered, as does the properties poll (0xB1); after a step with the remote its
+  state (C0) and group 11 did not change. Hard to believe the UART has no way: its frames carry protocol version
+  3 in byte 8 where ours carry 0 or 2, so try 0xB0 and 0xB1 with 3 there, look for the step in set state, and
+  capture its original Wi-Fi module or app moving a louver, if it has one.
+
 - A louver select keeps the last position when the unit reports 0, which it does while the louver swings, after
   the swing is switched off again, and before any position was set (authors_first_dimstal_unit, 2026-12-14). So
   after a swing it shows a position the louver is not in. Consider an option for "no position", or clearing the
