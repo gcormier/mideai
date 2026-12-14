@@ -12,5 +12,5 @@ for component in mideai_protocol mideai_link mideai; do
   ./script/cpp_unit_test.py "$component" "$@" || status=1
 done
 # The hub's YAML, and the layer checker (script/check_layers.py)
-python -m pytest -q --no-cov tests/component_tests/mideai "$(dirname "$dev")/tests/script" || status=1
+"$(dirname "$dev")/script/test-python" || status=1
 exit $status
