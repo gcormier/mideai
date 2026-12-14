@@ -24,6 +24,25 @@ a frame, the tests use only that part and say so.
 - Not taken: the capabilities the unit reported, given as names without bytes; the timing (resent every
   60 s, held more than 10 minutes), which is for the device layer.
 
+### `community_traces_bosch_g10_3.cpp`
+
+- Source: WookyDO in maiksprenger/mideai#11, https://github.com/maiksprenger/mideai/issues/11 (2026-12-13),
+  and the zip attached to it, `bosch-7000i-g10-3-traces.zip`.
+- Unit: Bosch Climate 7000i CL7000iU W 35 E, Midea display board EU-KFR35G/BP3N8Y-OPBU(R), one of three indoor
+  units on one outdoor unit, talking to its stock Bosch Wi-Fi module, the IP-Gateway G10-3, on the UART. Logic
+  analyzer captures of 2026-12-11, one file per action in the Bosch app: mains on, power, modes, setpoints, fan
+  in percent, swing, 8 C heating, turbo, sleep, ioniser, timers and the app's energy page.
+- Shows: the unit's capabilities in two pages; the module's set state for every app action, which is ours byte
+  for byte but at 16 C (C-31); the unit's state replies to them; its unasked frames (0x04 A1 and A3, 0x05 A0 and
+  B5); group data while heating; group 4 as a binary energy counter, and the energy per mode in properties
+  0x009C and 0x009D, not decoded yet (TODO.md); replies that end in message id 00 and CRC-8 00 (C-32).
+- Also used as evidence for C-02, C-04, C-10, C-15 to C-19, C-21 and C-24 in `docs/CONFLICTS.md`: the G10-3 is a
+  second original module, next to Midea's own.
+- Not taken: the answers to the module's `90 01 00` query, which hold the unit's serial number and were redacted
+  in the zip; the network status, which holds a private IP address; the module's polling order and timing, for
+  the device layer (TODO.md). The timers set in the app send nothing to the unit: the module sends a plain set
+  state at the time.
+
 ### `community_traces_hvacshark_follow_me.cpp`
 
 - Source: fabcoded/blaueis-hvacshark, `protocols/midea/analysis/analysis_follow_me_serial.md` at commit
@@ -57,4 +76,5 @@ a frame, the tests use only that part and say so.
 ## Conflicts
 
 Where a trace disagrees with a source, the test says so in a comment starting with `CONFLICT:`. The
-conflicts are listed in `docs/CONFLICTS.md`: the traces are part of C-10 to C-13, C-15 to C-26.
+conflicts are listed in `docs/CONFLICTS.md`: the traces are part of C-02, C-04, C-10 to C-13, C-15 to C-26,
+C-31 and C-32.

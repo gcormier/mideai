@@ -140,6 +140,9 @@ is: `C0` the state, `C1` group data, `B5` capabilities, `B0` and `B1` properties
   can show your dongle's IP address, network names and Home Assistant entity names.
 - The frames themselves hold nothing personal: the network status the dongle sends the unit (frame type 0D) carries
   a fixed placeholder address (127.0.0.1) and signal, not your dongle's.
+- Captures of another module (the unit's own Wi-Fi stick, with a logic analyzer) can hold the unit's serial
+  number: the answer to the `90 01 00` query carries it in ASCII, twice. Replace that payload before you share
+  it. `mideai` does not ask for it.
 - Put the log in the issue as a file, not pasted into the text.
 
 When you are done, set `start_on_boot: true` again (or remove the line) so the unit is driven after every boot,

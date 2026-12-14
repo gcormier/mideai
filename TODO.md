@@ -65,7 +65,9 @@
 
 - Keep the frames of the first flash as tests (`own_captures.md`, 2026-12-11): the electronic id answer of
   all `FF`, the B5 notification `B5 01 10 06 01 0x` (what is capability 0x0610, and why 01 then 02?), and the
-  all-zero A3 report after a power cycle.
+  all-zero A3 report after a power cycle. The Bosch Climate 7000i sends the same 0x0610 notification, 01 and 02,
+  after setpoint and fan changes, an all-zero A3 after every power on and off, and `B5 02 A5 00 01 05 48 00 01
+  64 00` right after mains on (`CommunityTracesBoschG103Test`, [#11](https://github.com/maiksprenger/mideai/issues/11)).
 
 - Group 4 on units without energy monitoring: authors_first_dimstal_unit reports 0x0216 = 0 and answers group
   4 with group 5's bytes 4 to 14 (`own_captures.md`, 2026-12-12), so its energy sensors show junk. Watched for
@@ -95,6 +97,43 @@
   The Shelly 1PMs metering the authors_first_dimstal_unit and authors_comfee_unit supplies give a reference: compare a run's power and
   energy against them, as `OwnCapturesAuthorsComfeeUnitTest.GroupFourEnergy` did for the total.
   also look at https://github.com/esphome/esphome/issues/21607
+  - Energy per mode, from the Bosch Climate 7000i traces in [#11](https://github.com/maiksprenger/mideai/issues/11)
+    (`community_traces_bosch_g10_3.cpp`). Its stock module asks every 30 s for properties 0x009D and 0x009C, one per
+    B1 query (`b1 01 9d 00`), both listed in the unit's capabilities (0x009C = 2, 0x009D = 0). The values are 4-byte
+    big endian fields in 0.01 kWh, after one byte (00 or 01, then 02 in 0x009C) at value offset 0, so from payload
+    byte 7.
+    - 0x009D, electricity, 9 fields, at the end of the captures `4, 606, 1, 0, 5, 1, 3, 0, 0`. WookyDO reads
+      field 1 as cool, 2 heat, 4 dry, 5 fan, and their sum matched the app's yearly total, 6.16 kWh. But 1, 2, 4
+      and 5 make 6.15; with field 3 (0.01, which went from 0 to 1 around the cool and dry captures) it is 6.16.
+      So maybe fields 1 to 5 are in mode order but cool, heat, auto, dry, fan; 6 and 7 are unknown. Check against
+      the app on a unit, one mode at a time.
+    - 0x009C, heat produced: field 2 went from 20.44 to 20.69 kWh while heating (against 6.06 kWh of electricity
+      for heat, a COP of 3.4), field 3 and 4 were 0.09 and 0.18. Then two bytes, 0 when off and up to 0x0616
+      while heating, maybe the heat output now; 9 more zero bytes.
+    - Group 4 on that unit is binary in 0.01 kWh and 0.1 W (`binary_centi`): `03 1b` is no BCD. Its total went
+      from 7.95 to 8.00 kWh over the captures, step for step with the sum of all 0x009D fields (6.15 to 6.20),
+      so it counts the same energy, from another start (not the app's total). This run went 0 to 0.04 kWh,
+      power 3.0 W off and up to 468.5 W heating. The unit reports 0x0216 = 0 (no energy, C-04), so a unit's
+      capabilities do not tell whether it has group 4, nor its format.
+    - Idea: sensors for energy per mode (heat, cool, the rest) and heat produced, from 0x009D and 0x009C, on
+      units that list them; the link would poll them as it polls the other properties. And find out what
+      0x009C = 2 and 0x009D = 0 in the capabilities mean, as both answer.
+
+- Accept replies that end in message id 00 and CRC-8 00 (C-32). The Bosch Climate 7000i sends about one in
+  twenty like that, both capabilities pages included, and mideai drops them: on that unit the capabilities may
+  not be known at boot, and every entity is shown.
+
+- Sleep on the Bosch Climate 7000i ([#11](https://github.com/maiksprenger/mideai/issues/11)): set with byte 10 bit 0
+  alone, the unit answers with byte 8 bit 3 (midea-lan's power saving) and byte 9 bit 6 set as well, so mideai shows
+  power saving on while sleep is on, and sends it back in the next set state (D-018). Find out whether byte 8 bit 3 is
+  power saving or part of sleep on units that have both, and what byte 9 bit 6 is.
+
+- C-31: send 16 C (and below 17) with 17 in byte 2 as well as the target minus 12 in byte 18, as the Bosch
+  G10-3 does? Try it on our units, and check Midea's Lua. Also look at Schlafhaus with it (below).
+
+- The Bosch G10-3's polling, for the device layer (D-018): one property per B1 query about every 0.6 s, in
+  turn (0x42, 0xA7, 0x8D, 0x8E, 0x95, 0x8F, 0x010C, 0xAB, 0xA5, and 0x9C and 0x9D every 30 s), the state every
+  ~7 s, groups 1 to 5 in turn. Its `A0 A7 00 …` every 30 s is never answered.
 
 - Investigate iECO on units whose capabilities say they lack it (no `0x00E3`, as authors_comfee_unit): send the iECO
   commands anyway and see whether the unit takes them, so `mideai` might unlock it there.
