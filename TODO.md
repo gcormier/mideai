@@ -95,7 +95,7 @@
   while on or only while off, and how to stop it (set state off, or 0x0039 = 0). Keep the frames as tests.
 - Later: try self clean on a unit whose capabilities do not list it (authors_comfee_unit lists no 0x0039).
   `mideai` sends it only when the capabilities list it; if such units take it anyway, offer it there too.
-- 
+- Investigate Schlafhaus AC: mideai shows 16 degrees, but the unit doesn't accept anything lower than 17 degrees for heat
 
 ## Stretch goals
 
