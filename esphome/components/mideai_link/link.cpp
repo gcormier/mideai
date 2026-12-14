@@ -254,7 +254,10 @@ bool Link::handle_frame_(const uint8_t *frame, size_t length, uint32_t now) {
   }
 
   if (result.type == ResponseType::RESPONSE_TYPE_STATE) {
-    this->state_known_ = true;
+    // Only the whole state (C0) is known; the unrequested report (A0) lacks Fahrenheit, follow me and more
+    if (frame[mideai_protocol::FRAME_HEADER_LENGTH] ==
+        static_cast<uint8_t>(mideai_protocol::ResponseId::RESPONSE_ID_STATE))
+      this->state_known_ = true;
     if (this->state_.follow_me && this->follow_me_wanted())
       this->follow_me_confirmed_ = true;
   }

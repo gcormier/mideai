@@ -174,7 +174,8 @@ class Link {
   const State &state() const { return this->state_; }
   const Capabilities &capabilities() const { return this->capabilities_; }
   const ApplianceInfo &appliance_info() const { return this->appliance_info_; }
-  // True once the unit has reported its state, so set state can be built from it.
+  // True once the unit has answered with its whole state (C0), so set state can be built from it. Its unrequested
+  // state report (A0) lacks too much of it.
   bool state_known() const { return this->state_known_; }
   // True once the start-up is done and polling has begun.
   bool started() const;

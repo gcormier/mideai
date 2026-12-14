@@ -85,7 +85,8 @@ behaves, not ported from another library. It comes in two parts (D-020):
   stopped sets it to 0.
 - Parses the reports the unit sends unasked (0x04: A1, A2, A3, A5, A6) into the state.
 - Keeps the current `State`, `Capabilities` and appliance info and tells the entities what changed, by the
-  type of response that came in.
+  type of response that came in. The state counts as known, so set state can be built from it, once the unit
+  has answered with its whole state (C0); its unrequested state report (A0) lacks too much of it.
 - Can log every frame as hex (`log_frames`) and offers `mideai.raw_query` and `mideai.raw_frame` actions,
   so the first firmware is a test tool on its own (docs/UART-TESTS.md).
 

@@ -190,6 +190,44 @@ TEST_P(LinkReceiveTest, ReportIsParsedAndNotAnswered) {
     EXPECT_GT(this->listener_.written[i].at, at);
 }
 
+// The unrequested state report (A0, in a 0x05 frame), power on and every other value zero (synthetic), ending
+// in its CRC-8.
+static std::vector<uint8_t> state_report() {
+  std::vector<uint8_t> payload(20, 0);
+  payload[0] = 0xA0;
+  payload[1] = 0x01;
+  payload.push_back(crc8(payload.data(), payload.size()));
+  return unit_frame(FrameType::FRAME_TYPE_NOTIFY, payload);
+}
+
+// The state report lacks much of the state (Fahrenheit, follow me, freeze protection): set state built from it
+// would change those. Only a full state response (C0) makes the state known.
+TEST_P(LinkReceiveTest, StateReportDoesNotMakeTheStateKnown) {
+  this->unit_sends(10, state_report());
+  ASSERT_FALSE(this->listener_.responses.empty());
+  EXPECT_EQ(this->listener_.responses.back(), ResponseType::RESPONSE_TYPE_STATE);
+  EXPECT_TRUE(this->link().state().power_on);
+  EXPECT_FALSE(this->link().state_known());
+  this->unit_sends(20, authors_first_dimstal_unit::state());
+  EXPECT_TRUE(this->link().state_known());
+}
+
+// Follow me is not switched on from a state report alone: its set state would be built from a state the unit
+// has not fully reported.
+TEST_P(LinkReceiveTest, NoFollowMeFromAStateReport) {
+  this->unit_answers([](const std::vector<uint8_t> &frame) -> std::optional<std::vector<uint8_t>> {
+    if (describe(frame) == "capabilities")
+      return authors_first_dimstal_unit::capabilities_2();
+    return std::nullopt;
+  });
+  this->link().set_follow_me(true);
+  this->link().set_follow_me_temperature(20.5f);
+  this->start();
+  this->unit_sends(100, state_report());
+  this->run_until(10000);
+  EXPECT_TRUE(this->times_of("set state").empty());
+}
+
 // The next frame after an answer or an echo still keeps the gap: they are frames we sent.
 TEST_P(LinkReceiveTest, GapCountsFromAnEchoToo) {
   ASSERT_NO_FATAL_FAILURE(this->started_());
