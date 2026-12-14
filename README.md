@@ -240,13 +240,7 @@ This component stands on years of reverse engineering by other people. Thank you
 - [@WookyDO](https://github.com/WookyDO), for testing follow me on a Bosch Climate 7000i and sharing the frames
   ([dudanov/MideaUART#60](https://github.com/dudanov/MideaUART/pull/60)).
 - Greg Cormier ([@gcormier](https://github.com/gcormier)), for the first pull requests from outside, and the
-  fixes and features in them: set state dropped on a restart ([#1](https://github.com/maiksprenger/mideai/pull/1)),
-  the display and ioniser switches ([#2](https://github.com/maiksprenger/mideai/pull/2)), a read past the end of an
-  empty properties payload ([#7](https://github.com/maiksprenger/mideai/pull/7)), the fan mode and preset shown when
-  the unit reports a custom one the entity does not offer ([#6](https://github.com/maiksprenger/mideai/pull/6)),
-  the climate entity publishing only when something changed
-  ([#10](https://github.com/maiksprenger/mideai/pull/10)), and leaving sleep on units that report power saving
-  with it ([#4](https://github.com/maiksprenger/mideai/pull/4)).
+  first person brave enough to flash this.
 - Everyone who posted frames and logs from their units in the issues of
   [midea-msmart](https://github.com/mill1000/midea-msmart/issues) and
   [midea-ac-py](https://github.com/mill1000/midea-ac-py/issues). Each test names the issue its frame came from.
