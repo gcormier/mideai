@@ -110,7 +110,8 @@ private LAN address in the network status frame, kept as captured.
   With vertical swing switched on from the climate entity, the poll reported vertical 0 and horizontal still
   1; with swing off again, vertical stayed 0. Watched at the unit: the vertical louver went where asked, with
   no beep (the remote beeps). The horizontal louver did not move, though the unit took and reported every
-  value; its remote has no button for it.
+  value; its remote has no button for it. Horizontal swing from the climate entity, in heat and again in fan
+  only at high fan, was taken and reported in the state, and the horizontal louvers did not move either.
 
 ### `own_captures_authors_comfee_unit.cpp`
 
