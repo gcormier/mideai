@@ -49,7 +49,7 @@ Status: **open** (undecided), **decided** (a decision, a default or an option, i
 | [C-29](#c-29) | Property `0x0032`: is 2 wind off me | decided: yes, as Midea's Lua |
 | [C-30](#c-30) | Leaving dry mode: fan speed and the dry flag | decided: fan auto, the dry flag kept |
 | [C-31](#c-31) | Set state below 17 C: byte 2 | open |
-| [C-32](#c-32) | Replies with CRC-8 00 | open |
+| [C-32](#c-32) | Replies with CRC-8 00 | decided: accepted after message id 00 |
 
 ## Responses
 
@@ -635,12 +635,18 @@ appends one; node-mideahvac's network status command and midea-uart send none.
 **Replies with CRC-8 00.** We reject a reply whose last payload byte is neither its CRC-8 nor its checksum,
 as msmart-ng does. Properties responses are not checked.
 
-- Tests: `CommunityTracesBoschG103Test.ZeroCrcRejected`.
+- Tests: `CommunityTracesBoschG103Test.ZeroCrcAccepted`, `CommunityTracesBoschG103Test.ZeroCrcNeedsZeroMessageId`,
+  `CommunityTracesBoschG103Test.ZeroCrcOneBytePayload`, `CommunityTracesBoschG103Test.Capabilities`.
 - Evidence: a Bosch Climate 7000i ([mideai#11](https://github.com/maiksprenger/mideai/issues/11)) ends 129 of the 2444
   replies in its captures with message id 00 and CRC-8 00, the frame checksum right. Every kind of reply: state, group
   data, properties, an A3 report, and both capabilities pages after mains on. They come in runs, four or five replies
   in a row over about 3 s, about once a minute. The Bosch G10-3 took them and asked for nothing again.
-- On that unit mideai drops about one state or group data reply in twenty, and the capabilities if they come
-  like this at boot (D-023: every entity is then shown).
-- Open. Accepting CRC-8 00 after message id 00 would take them, at little risk: the frame checksum is still
-  checked.
+- Why not transmission errors: the frame checksum, which covers the zeros, is right on all 128 (a garbled
+  byte breaks it); the line is clean otherwise (1 bad frame in 4999, cut off at the end of a file); it is always
+  `00 00` in those two places; the rest of the reply matches the good replies around it; and the runs come on
+  a schedule. Not ruled out: a tool rewriting the bytes and the checksum before the zip.
+- Rejected, they cost a reply in twenty on that unit, and the capabilities when they come like this at boot
+  (D-023: every entity is then shown).
+- Decided: a CRC-8 of 00 is accepted when the message id before it is 00 too. The frame checksum is still
+  checked, so a garbled reply still needs the right checksum and two zero bytes in exactly those places to get
+  through.

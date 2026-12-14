@@ -119,10 +119,6 @@
       units that list them; the link would poll them as it polls the other properties. And find out what
       0x009C = 2 and 0x009D = 0 in the capabilities mean, as both answer.
 
-- Accept replies that end in message id 00 and CRC-8 00 (C-32). The Bosch Climate 7000i sends about one in
-  twenty like that, both capabilities pages included, and mideai drops them: on that unit the capabilities may
-  not be known at boot, and every entity is shown.
-
 - Sleep on the Bosch Climate 7000i ([#11](https://github.com/maiksprenger/mideai/issues/11)): set with byte 10 bit 0
   alone, the unit answers with byte 8 bit 3 (midea-lan's power saving) and byte 9 bit 6 set as well, so mideai shows
   power saving on while sleep is on, and sends it back in the next set state (D-018). Find out whether byte 8 bit 3 is

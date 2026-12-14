@@ -70,7 +70,9 @@ ParseResult parse_frame(const uint8_t *frame, size_t length, State &state, Capab
     const uint8_t last = payload[payload_length - 1];
     const bool is_properties = response_id == static_cast<uint8_t>(ResponseId::RESPONSE_ID_PROPERTIES) ||
                                response_id == static_cast<uint8_t>(ResponseId::RESPONSE_ID_PROPERTIES_ACK);
-    if (!is_properties && last != crc8(payload, payload_length - 1) &&
+    // C-32: some units end a reply with message id 00 and CRC-8 00, now and then, the frame checksum right.
+    const bool zero_crc = payload_length >= 2 && last == 0 && payload[payload_length - 2] == 0;
+    if (!is_properties && !zero_crc && last != crc8(payload, payload_length - 1) &&
         last != frame_checksum(payload, payload_length - 1)) {
       result.error = FrameError::FRAME_ERROR_PAYLOAD_CRC;
       return result;

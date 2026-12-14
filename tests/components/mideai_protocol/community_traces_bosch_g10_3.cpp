@@ -26,35 +26,17 @@ static constexpr const char *CAPABILITIES_PAGE_2 =
     "aa43ac00000000000803b50d1e02010139000101090001010a000101480001013000010124020101670001009c0001029d000100a5000101"
     "a6000101980001010000009e";
 
-// The payload of a captured frame: without the header, the CRC-8 and the checksum.
-static std::vector<uint8_t> payload_of(const char *hex) {
-  std::vector<uint8_t> frame = from_hex(hex);
-  return {frame.begin() + FRAME_HEADER_LENGTH, frame.end() - 2};
-}
-
-// CONFLICT (C-32): a reply with CRC-8 00 is rejected. The G10-3 took these pages and asked for nothing again.
-TEST(CommunityTracesBoschG103Test, ZeroCrcRejected) {
-  for (const char *hex : {CAPABILITIES_PAGE_1, CAPABILITIES_PAGE_2,
-                          // a state reply, 48.602 in 00_kaltstart
-                          "aa28ac00000000000803c00082667f7f00000000005aff067000000000000000000158020000000051"}) {
-    State state;
-    Capabilities c;
-    EXPECT_EQ(parse_hex(hex, state, c).error, FrameError::FRAME_ERROR_PAYLOAD_CRC) << hex;
-    EXPECT_EQ(c.reported_count, 0) << hex;
-  }
-}
-
-// Decoded from the payload, past the CRC-8 check.
+// C-32: accepted. The frame checksum is right, and the G10-3 took these pages and asked for nothing again.
 TEST(CommunityTracesBoschG103Test, Capabilities) {
   State state;
   Capabilities c;
-  std::vector<uint8_t> page = payload_of(CAPABILITIES_PAGE_1);
-  EXPECT_EQ(parse_payload(FrameType::FRAME_TYPE_QUERY, page.data(), page.size(), state, c),
-            ResponseType::RESPONSE_TYPE_CAPABILITIES);
+  ParseResult result = parse_hex(CAPABILITIES_PAGE_1, state, c);
+  EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE);
+  EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_CAPABILITIES);
   EXPECT_TRUE(c.additional_capabilities);
-  page = payload_of(CAPABILITIES_PAGE_2);
-  EXPECT_EQ(parse_payload(FrameType::FRAME_TYPE_QUERY, page.data(), page.size(), state, c),
-            ResponseType::RESPONSE_TYPE_CAPABILITIES);
+  result = parse_hex(CAPABILITIES_PAGE_2, state, c);
+  EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE);
+  EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_CAPABILITIES);
   EXPECT_FALSE(c.additional_capabilities);
   EXPECT_EQ(c.reported_count, 25);
 
@@ -253,13 +235,15 @@ TEST(CommunityTracesBoschG103Test, UnaskedCapabilitiesLayout) {
   }
 }
 
-// 0x04 A3 after every power on and off, all zero. Not decoded. The short one after mains on,
-// `a3 07` and 13 zeros, ends with CRC-8 00 too (C-32).
+// 0x04 A3 after every power on and off, all zero: short after mains on, with message id 00 and CRC-8 00
+// (C-32), and long after a power change. Not decoded.
 TEST(CommunityTracesBoschG103Test, UnaskedA3) {
-  ParseResult result =
-      parse_hex("aa2bac00000000000804a3000000000000000000000000000000000000000000000000000000000000c29424");
-  EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE);
-  EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_OTHER);
+  for (const char *hex : {"aa19ac00000000000804a3070000000000000000000000000085",
+                          "aa2bac00000000000804a3000000000000000000000000000000000000000000000000000000000000c29424"}) {
+    ParseResult result = parse_hex(hex);
+    EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE) << hex;
+    EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_OTHER) << hex;
+  }
 }
 
 // 0x04 A1 after power and mode changes: the room at 20.2 C, outside 6.5 C, 50 % humidity.
@@ -341,6 +325,39 @@ TEST(CommunityTracesBoschG103Test, EnergyPerModeProperties) {
     EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_PROPERTIES) << hex;
     EXPECT_EQ(state.total_energy, MARK_FLOAT) << hex;
   }
+}
+
+// C-32: a state reply with message id 00 and CRC-8 00 (48.602 in 00_kaltstart) is read.
+TEST(CommunityTracesBoschG103Test, ZeroCrcAccepted) {
+  State state;
+  ParseResult result =
+      parse_hex("aa28ac00000000000803c00082667f7f00000000005aff067000000000000000000158020000000051", state);
+  EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE);
+  EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_STATE);
+  EXPECT_FALSE(state.power_on);
+  EXPECT_EQ(state.operational_mode, 4);
+  EXPECT_FLOAT_EQ(state.target_temperature, 18.0f);
+}
+
+// C-32: CRC-8 00 is accepted only after message id 00. The same reply with message id 01, the frame
+// checksum fixed, is rejected.
+TEST(CommunityTracesBoschG103Test, ZeroCrcNeedsZeroMessageId) {
+  std::vector<uint8_t> frame =
+      from_hex("aa28ac00000000000803c00082667f7f00000000005aff067000000000000000000158020000000051");
+  frame[frame.size() - 3] = 0x01;
+  refresh_checksum(frame);
+  State state;
+  Capabilities c;
+  EXPECT_EQ(parse_frame(frame.data(), frame.size(), state, c).error, FrameError::FRAME_ERROR_PAYLOAD_CRC);
+}
+
+// A payload of one byte has no message id: its CRC-8 is checked as before.
+TEST(CommunityTracesBoschG103Test, ZeroCrcOneBytePayload) {
+  std::vector<uint8_t> frame = from_hex("aa0bac00000000000803ff00");
+  refresh_checksum(frame);
+  State state;
+  Capabilities c;
+  EXPECT_EQ(parse_frame(frame.data(), frame.size(), state, c).error, FrameError::FRAME_ERROR_PAYLOAD_CRC);
 }
 
 }  // namespace esphome::mideai_protocol::testing::community_traces

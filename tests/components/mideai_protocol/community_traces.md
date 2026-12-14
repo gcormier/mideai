@@ -35,7 +35,7 @@ a frame, the tests use only that part and say so.
 - Shows: the unit's capabilities in two pages; the module's set state for every app action, which is ours byte
   for byte but at 16 C (C-31); the unit's state replies to them; its unasked frames (0x04 A1 and A3, 0x05 A0 and
   B5); group data while heating; group 4 as a binary energy counter, and the energy per mode in properties
-  0x009C and 0x009D, not decoded yet (TODO.md); replies that end in message id 00 and CRC-8 00 (C-32).
+  0x009C and 0x009D, not decoded yet (TODO.md); replies that end in message id 00 and CRC-8 00, now accepted (C-32).
 - Also used as evidence for C-02, C-04, C-10, C-15 to C-19, C-21 and C-24 in `docs/CONFLICTS.md`: the G10-3 is a
   second original module, next to Midea's own.
 - Not taken: the answers to the module's `90 01 00` query, which hold the unit's serial number and were redacted
