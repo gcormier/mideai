@@ -101,7 +101,7 @@ mideai:
   supported_switches: [display]
 ```
 
-#### Selects
+### Selects
 
 | Select | What |
 | ------ | ---- |
@@ -110,8 +110,10 @@ mideai:
 
 A select is shown only on units whose capabilities list the louver position: vertical (0x0009) and horizontal
 (0x000A). It shows the position as soon as it is sent, as not every unit reports it; a unit that does moves it
-to what it reports. While the louver swings, and after the swing is switched off again, the unit reports no
-position, and the select keeps the last one. A unit that moves its louvers without listing them gets them with:
+to what it reports, also after a change with the remote. While the louver swings, and after the swing is
+switched off again, the unit reports no position, and the select keeps the last one. Some units list a louver
+they cannot move (docs/devices.md): disable its select in Home Assistant. A unit that moves its louvers without
+listing them gets them with:
 
 ```yaml
 mideai:

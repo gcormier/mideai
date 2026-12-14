@@ -412,4 +412,24 @@ TEST(OwnCapturesAuthorsFirstDimstalUnitTest, LouverPositions) {
     EXPECT_EQ(state.swing_horizontal_angle, angles.second) << hex;
   }
 }
+// The vertical louver set with the remote, 2026-12-14, heating, fan auto: swing on (both positions 0, the
+// horizontal 1 set before cleared), then the remote's five positions from top to bottom. The properties poll
+// reported 1, 25, 50, 75 and 100: the values the louver selects send, in the order of their options.
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, LouverPositionsFromTheRemote) {
+  const std::pair<const char *, uint8_t> cases[] = {
+      {"aa1dac00000000000203b103390000010009000001000a00000100002906", 0},
+      {"aa1dac00000000000203b103390000010009000001010a0000010000141a", 1},
+      {"aa1dac00000000000203b103390000010009000001190a00000100001ef8", 25},
+      {"aa1dac00000000000203b103390000010009000001320a000001000047b6", 50},
+      {"aa1dac00000000000203b1033900000100090000014b0a0000010000588c", 75},
+      {"aa1dac00000000000203b103390000010009000001640a0000010000f5d6", 100},
+  };
+  State state;
+  for (const auto &[hex, angle] : cases) {
+    ASSERT_EQ(parse(hex, state).type, ResponseType::RESPONSE_TYPE_PROPERTIES) << hex;
+    EXPECT_EQ(state.swing_vertical_angle, angle) << hex;
+    EXPECT_EQ(state.swing_horizontal_angle, 0) << hex;
+  }
+}
+
 }  // namespace esphome::mideai_protocol::testing::own_captures

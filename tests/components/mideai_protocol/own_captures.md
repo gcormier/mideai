@@ -112,6 +112,9 @@ private LAN address in the network status frame, kept as captured.
   no beep (the remote beeps). The horizontal louver did not move, though the unit took and reported every
   value; its remote has no button for it. Horizontal swing from the climate entity, in heat and again in fan
   only at high fan, was taken and reported in the state, and the horizontal louvers did not move either.
+- 2026-12-14, the vertical louver with the remote, heating, fan auto: swing on with the remote cleared both
+  positions to 0 (the horizontal 1 set before too); then the remote's five positions, top to bottom, were
+  reported as 1, 25, 50, 75 and 100, and the select followed each within a poll.
 
 ### `own_captures_authors_comfee_unit.cpp`
 

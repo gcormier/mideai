@@ -20,9 +20,9 @@
   0x000A is not enough to know a unit moves its horizontal louver. Horizontal swing does not move it either,
   though the unit lists it (0x0215 = 1) and reports it on: the unit lists both without having either, so the
   climate entity offers horizontal and both swing that do nothing. Decide on an option to hide what a unit
-  lists wrongly (see "override capabilities" below). Until then, owners disable the select in Home Assistant. Still open: whether a
-  change with the remote shows in the poll, and Greg Cormier's Senville (dudanov/MideaUART#42, prompt tone on,
-  no position reported).
+  lists wrongly (see "override capabilities" below). Until then, owners disable the select in Home Assistant. The remote's five
+  positions are the selects' five values, and the select follows them. Still open: Greg Cormier's Senville
+  (dudanov/MideaUART#42, prompt tone on, no position reported).
 
 - A louver select keeps the last position when the unit reports 0, which it does while the louver swings, after
   the swing is switched off again, and before any position was set (authors_first_dimstal_unit, 2026-12-14). So
