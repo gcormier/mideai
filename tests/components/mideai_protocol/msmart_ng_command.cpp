@@ -53,6 +53,7 @@ struct EncodeCase {
   std::vector<uint8_t> expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const EncodeCase &c, std::ostream *os) {
   *os << "property 0x" << std::hex << static_cast<uint16_t>(c.setting.id) << " value " << std::dec
       << int(c.setting.value);

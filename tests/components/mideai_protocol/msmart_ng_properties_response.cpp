@@ -20,6 +20,7 @@ struct DecodeCase {
   std::optional<uint8_t> expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const DecodeCase &c, std::ostream *os) {
   *os << "property 0x" << std::hex << static_cast<uint16_t>(c.id) << " data";
   for (uint8_t b : c.data)

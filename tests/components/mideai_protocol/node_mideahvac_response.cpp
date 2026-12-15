@@ -65,7 +65,7 @@ TEST(NodeMideahvacResponseTest, State) {
   EXPECT_FALSE(state.fahrenheit);
   EXPECT_FALSE(state.freeze_protection);
   EXPECT_FALSE(state.filter_alert);
-  EXPECT_FALSE(state.purifier);
+  EXPECT_FALSE(state.ioniser);
   EXPECT_FALSE(state.aux_heat);
   EXPECT_FALSE(state.smart_eye);
   EXPECT_FALSE(state.natural_wind);

@@ -2,8 +2,6 @@
 
 namespace esphome::mideai_protocol {
 
-// Not implemented yet: written test first (see docs/DECISIONS.md, D-004).
-
 uint8_t frame_checksum(const uint8_t *data, size_t length) {
   uint8_t sum = 0;
   for (size_t i = 0; i < length; i++)

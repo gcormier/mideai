@@ -146,6 +146,21 @@ TEST(EdgeCasesPropertiesTest, EntryWithoutRoom) {
   EXPECT_EQ(write_property_entry(0x0018, value, sizeof(value), true, out.data(), out.size()), 0u);
 }
 
+// No payload at all: no entry, and nothing read from it
+TEST(EdgeCasesPropertiesTest, ReaderOfAnEmptyPayload) {
+  PropertyEntry entry;
+  PropertyReader reader(nullptr, 0);
+  EXPECT_FALSE(reader.next(entry));
+}
+
+// A payload of one byte has no count: no entry
+TEST(EdgeCasesPropertiesTest, ReaderOfOneByte) {
+  const uint8_t payload[] = {0xB1};
+  PropertyEntry entry;
+  PropertyReader reader(payload, sizeof(payload));
+  EXPECT_FALSE(reader.next(entry));
+}
+
 // msmart-ng: breeze away direction (0x0058) is a byte, cascade (0x0059) is on and a direction, flash (0x0067)
 // is a flag
 TEST(EdgeCasesPropertiesTest, BreezeAwayDirectionCascadeAndFlash) {
@@ -486,7 +501,7 @@ TEST(EdgeCasesCommandTest, SetStateFlagBits) {
   const Flag flags[] = {
       {&SetStateCommand::follow_me, 8, 0x80},    {&SetStateCommand::turbo, 8, 0x20},
       {&SetStateCommand::power_saving, 8, 0x08}, {&SetStateCommand::eco, 9, 0x80},
-      {&SetStateCommand::purifier, 9, 0x20},     {&SetStateCommand::force_aux_heat, 9, 0x10},
+      {&SetStateCommand::ioniser, 9, 0x20},      {&SetStateCommand::force_aux_heat, 9, 0x10},
       {&SetStateCommand::aux_heat, 9, 0x08},     {&SetStateCommand::dry, 9, 0x04},
       {&SetStateCommand::smart_eye, 9, 0x01},
   };
@@ -570,7 +585,7 @@ TEST(EdgeCasesCommandTest, SetStateFromState) {
   state.freeze_protection = true;
   state.fahrenheit = true;
   state.follow_me = true;
-  state.purifier = true;
+  state.ioniser = true;
   state.aux_heat = true;
   state.independent_aux_heat = true;
   state.power_saving = true;
@@ -586,7 +601,7 @@ TEST(EdgeCasesCommandTest, SetStateFromState) {
   EXPECT_EQ(command.swing_mode, 0x0C);
   EXPECT_EQ(command.target_humidity, 55);
   EXPECT_TRUE(command.eco && command.turbo && command.sleep && command.freeze_protection);
-  EXPECT_TRUE(command.fahrenheit && command.follow_me && command.purifier);
+  EXPECT_TRUE(command.fahrenheit && command.follow_me && command.ioniser);
   EXPECT_TRUE(command.aux_heat && command.independent_aux_heat);
   EXPECT_TRUE(command.power_saving && command.smart_eye && command.dry && command.natural_wind && command.comfort_mode);
   // Not part of the state: no beep, and no forced aux heat

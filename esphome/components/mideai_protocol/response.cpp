@@ -8,9 +8,6 @@
 
 namespace esphome::mideai_protocol {
 
-// Parsers are written test first (see docs/DECISIONS.md, D-004); those still below the state response
-// are not implemented yet.
-
 // Shortest payloads, without the CRC-8, that hold each part of a state response. midea-lan's limits
 // count the CRC-8, so each is one more there.
 static constexpr size_t STATE_MIN_LENGTH = 17;
@@ -34,9 +31,10 @@ static ResponseType parse_group(FrameType frame_type, const uint8_t *payload, si
                                 const ParseOptions &options);
 
 static bool is_one_of(uint8_t value, std::initializer_list<uint8_t> values) {
-  for (uint8_t v : values)
+  for (uint8_t v : values) {
     if (v == value)
       return true;
+  }
   return false;
 }
 
@@ -72,7 +70,9 @@ ParseResult parse_frame(const uint8_t *frame, size_t length, State &state, Capab
     const uint8_t last = payload[payload_length - 1];
     const bool is_properties = response_id == static_cast<uint8_t>(ResponseId::RESPONSE_ID_PROPERTIES) ||
                                response_id == static_cast<uint8_t>(ResponseId::RESPONSE_ID_PROPERTIES_ACK);
-    if (!is_properties && last != crc8(payload, payload_length - 1) &&
+    // C-32: some units end a reply with message id 00 and CRC-8 00, now and then, the frame checksum right.
+    const bool zero_crc = payload_length >= 2 && last == 0 && payload[payload_length - 2] == 0;
+    if (!is_properties && !zero_crc && last != crc8(payload, payload_length - 1) &&
         last != frame_checksum(payload, payload_length - 1)) {
       result.error = FrameError::FRAME_ERROR_PAYLOAD_CRC;
       return result;
@@ -186,7 +186,7 @@ void parse_state(const uint8_t *payload, size_t length, State &state) {
   state.dry = payload[9] & 0x04;
   state.aux_heat = payload[9] & 0x08;
   state.eco = payload[9] & 0x10;
-  state.purifier = payload[9] & 0x20;
+  state.ioniser = payload[9] & 0x20;
 
   state.sleep = payload[10] & 0x01;
   state.fahrenheit = payload[10] & 0x04;
@@ -383,8 +383,10 @@ void parse_capabilities(const uint8_t *payload, size_t length, Capabilities &cap
     const uint8_t size = payload[offset + 2];
     if (size > length - offset - CAPABILITY_ENTRY_HEADER_LENGTH)
       break;
-    if (size > 0)
+    if (size > 0) {
       read_capability(id, payload + offset + CAPABILITY_ENTRY_HEADER_LENGTH, size, capabilities);
+      capabilities.add_reported(id);
+    }
     offset += CAPABILITY_ENTRY_HEADER_LENGTH + size;
   }
   // What is left is [more capabilities flag, message id]. A non-zero flag means the unit has an
@@ -568,6 +570,17 @@ void parse_properties(const uint8_t *payload, size_t length, State &state, const
         switch (id) {
           case PropertyId::PROPERTY_ID_SELF_CLEAN:
             state.self_clean = v != 0;
+            break;
+          case PropertyId::PROPERTY_ID_WIND_ON_ME:
+            // As Midea's Lua: 1 is wind on me, 2 wind off me (units without 0x0033), 0 both off. midea-lan reads only 1
+            // (C-29). A 0x0033 later in
+            // the same answer has the last word on wind off me, as in the Lua.
+            state.wind_on_me = v == 1;
+            state.wind_off_me = v == 2;
+            break;
+          case PropertyId::PROPERTY_ID_WIND_OFF_ME:
+            // On is 1, or 2 (Midea's Lua)
+            state.wind_off_me = v != 0;
             break;
           case PropertyId::PROPERTY_ID_DEGERMING:
             state.degerming = v > 0;
@@ -759,7 +772,7 @@ void parse_state_report(const uint8_t *payload, size_t length, State &state) {
   state.aux_heat = payload[9] & 0x08;
   // Both smart eye (byte 9) and independent aux heat (byte 11) are in the report, midea-lan #1127
   state.independent_aux_heat = payload[11] & 0x08;
-  state.purifier = payload[9] & 0x20;
+  state.ioniser = payload[9] & 0x20;
   state.eco = payload[9] & 0x10;
   state.sleep = payload[10] & 0x01;
   state.natural_wind = payload[10] & 0x40;
@@ -816,7 +829,7 @@ void parse_sub_protocol(const uint8_t *payload, size_t length, State &state) {
     state.aux_heat = data[1] & 0x40;
     state.sleep = data[2] & 0x80;
     state.operational_mode = 0;
-    for (uint8_t i = 0; i < sizeof(MODES); i++) {
+    for (size_t i = 0; i < sizeof(MODES); i++) {
       if (MODES[i] == data[5] + 1) {
         state.operational_mode = i;
         break;

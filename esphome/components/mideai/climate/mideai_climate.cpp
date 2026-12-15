@@ -1,5 +1,6 @@
 #include "mideai_climate.h"
 
+#include <cmath>
 #include <cstring>
 #include <vector>
 
@@ -13,7 +14,37 @@ static const char *const TAG = "mideai.climate";
 using namespace climate;
 using mideai_protocol::ResponseType;
 
+// The custom modes from the YAML with `name` after them, unless they list it already. As midea, which adds freeze
+// protection when the unit reports it.
+static std::vector<const char *> with_mode(const ClimateCustomModes &existing, const char *name) {
+  std::vector<const char *> modes(existing.begin(), existing.end());
+  for (const char *mode : modes) {
+    if (std::strcmp(mode, name) == 0)
+      return modes;
+  }
+  modes.push_back(name);
+  return modes;
+}
+
 void MideaiClimate::setup() {
+  // After the hub's can_proceed, so its capabilities are decided (D-023). Not known: all of them.
+  if (this->autoconf_) {
+    const bool known = this->parent_->capabilities_used();
+    const mideai_protocol::Capabilities &capabilities = this->parent_->link().capabilities();
+    if (!known || capabilities.freeze_protection) {
+      this->set_supported_custom_presets(
+          with_mode(this->get_traits().get_supported_custom_presets(), PRESET_FREEZE_PROTECTION));
+    }
+    // As msmart-ng: silent when reported, turbo (its MAX, 100) with custom speeds
+    if (!known || capabilities.fan_silent) {
+      this->set_supported_custom_fan_modes(
+          with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_SILENT));
+    }
+    if (!known || capabilities.fan_custom) {
+      this->set_supported_custom_fan_modes(
+          with_mode(this->get_traits().get_supported_custom_fan_modes(), FAN_MODE_TURBO));
+    }
+  }
   this->parent_->add_on_response_callback([this](ResponseType type) { this->on_response_(type); });
   if (this->external_sensor_ != nullptr) {
     this->parent_->set_follow_me(true);
@@ -34,45 +65,42 @@ void MideaiClimate::dump_config() {
 }
 
 void MideaiClimate::on_response_(ResponseType type) {
-  if (type == ResponseType::RESPONSE_TYPE_CAPABILITIES) {
-    this->capabilities_known_ = true;
-    if (this->autoconf_ && this->parent_->link().capabilities().freeze_protection)
-      this->add_freeze_protection_();
-  } else if (type == ResponseType::RESPONSE_TYPE_STATE) {
+  if (type == ResponseType::RESPONSE_TYPE_STATE)
     this->publish_unit_state_();
-  }
 }
 
-// As midea: freeze protection is added once the unit reports it, to the custom presets from the YAML.
-void MideaiClimate::add_freeze_protection_() {
-  const auto &existing = this->get_traits().get_supported_custom_presets();
-  for (const char *preset : existing) {
-    if (std::strcmp(preset, PRESET_FREEZE_PROTECTION) == 0)
-      return;
-  }
-  std::vector<const char *> presets(existing.begin(), existing.end());
-  presets.push_back(PRESET_FREEZE_PROTECTION);
-  this->set_supported_custom_presets(presets);
-}
+// The same temperature, NAN (unknown) included.
+static bool same_temperature(float a, float b) { return a == b || (std::isnan(a) && std::isnan(b)); }
 
 void MideaiClimate::publish_unit_state_() {
   const mideai_protocol::State &state = this->parent_->link().state();
-  this->mode = to_climate_mode(state);
+  bool changed = !this->published_;
+  const ClimateMode mode = to_climate_mode(state);
+  const ClimateSwingMode swing_mode = to_swing_mode(state.swing_mode);
+  changed |= mode != this->mode || swing_mode != this->swing_mode ||
+             !same_temperature(state.target_temperature, this->target_temperature) ||
+             !same_temperature(state.indoor_temperature, this->current_temperature);
+  this->mode = mode;
   this->target_temperature = state.target_temperature;
   this->current_temperature = state.indoor_temperature;
-  this->swing_mode = to_swing_mode(state.swing_mode);
+  this->swing_mode = swing_mode;
+  // A custom fan mode or preset the YAML does not list cannot be set: the closest standard one is shown, not the
+  // one before
   const FanMode fan = to_fan_mode(state.fan_speed);
-  if (fan.custom != nullptr) {
-    this->set_custom_fan_mode_(fan.custom);
+  if (fan.custom != nullptr && this->find_custom_fan_mode_(fan.custom) != nullptr) {
+    changed |= this->set_custom_fan_mode_(fan.custom);
   } else {
-    this->set_fan_mode_(fan.mode);
+    changed |= this->set_fan_mode_(fan.mode);
   }
   const Preset preset = to_preset(state);
-  if (preset.custom != nullptr) {
-    this->set_custom_preset_(preset.custom);
+  if (preset.custom != nullptr && this->find_custom_preset_(preset.custom) != nullptr) {
+    changed |= this->set_custom_preset_(preset.custom);
   } else {
-    this->set_preset_(preset.preset);
+    changed |= this->set_preset_(preset.preset);
   }
+  if (!changed)
+    return;
+  this->published_ = true;
   this->publish_state();
 }
 
@@ -87,9 +115,16 @@ ClimateTraits MideaiClimate::traits() {
   traits.add_supported_fan_mode(CLIMATE_FAN_LOW);
   traits.add_supported_fan_mode(CLIMATE_FAN_MEDIUM);
   traits.add_supported_fan_mode(CLIMATE_FAN_HIGH);
-  if (this->autoconf_ && this->capabilities_known_) {
-    const mideai_protocol::Capabilities &capabilities = this->parent_->link().capabilities();
-    add_traits(traits, capabilities);
+  if (this->autoconf_) {
+    // Capabilities not known: everything the protocol can send, over the full range of the defaults
+    static const mideai_protocol::Capabilities NOT_KNOWN{};
+    const bool used = this->parent_->capabilities_used();
+    const mideai_protocol::Capabilities &capabilities = used ? this->parent_->link().capabilities() : NOT_KNOWN;
+    if (used) {
+      add_traits(traits, capabilities);
+    } else {
+      add_all_traits(traits);
+    }
     traits.set_visual_min_temperature(min_temperature(capabilities));
     traits.set_visual_max_temperature(max_temperature(capabilities));
   }
@@ -124,7 +159,7 @@ void MideaiClimate::control(const ClimateCall &call) {
   } else {
     change.preset = call.get_preset();
   }
-  if (!this->parent_->set_state(to_command(this->parent_->link().state(), change)))
+  if (!this->parent_->set_state(to_command(this->parent_->link().set_state_base(), change)))
     ESP_LOGW(TAG, "Request queue full, change not sent");
 }
 

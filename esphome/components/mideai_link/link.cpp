@@ -2,7 +2,6 @@
 
 namespace esphome::mideai_link {
 
-using mideai_protocol::DeviceType;
 using mideai_protocol::FrameType;
 using mideai_protocol::ParseResult;
 
@@ -21,10 +20,23 @@ void Link::start(uint32_t now) {
   this->dead_groups_ = 0;
   for (uint8_t &failures : this->group_failures_)
     failures = 0;
+  this->properties_polled_ = false;
+  this->properties_failures_ = 0;
+  this->properties_dead_ = false;
   this->follow_me_flag_sent_ = false;
   this->follow_me_confirmed_ = false;
   this->follow_me_sent_value_ = SetFollowMeTemperatureCommand::NO_TEMPERATURE;
   this->follow_me_due_ = false;
+  // The request that was waiting is dropped, and finish_ never counts it: only the queued set states and display
+  // toggles are still on their way. Else a restart during one would leave set_state_base on it, or the display
+  // flipped, for good.
+  this->set_states_pending_ = 0;
+  this->display_toggles_pending_ = 0;
+  for (size_t i = 0; i < this->queue_count_; i++) {
+    const Tracked tracked = this->queue_[(this->queue_head_ + i) % REQUEST_QUEUE_SIZE].tracked;
+    this->set_states_pending_ += tracked == Tracked::TRACKED_SET_STATE;
+    this->display_toggles_pending_ += tracked == Tracked::TRACKED_DISPLAY_TOGGLE;
+  }
   this->reader_.reset();
   this->loop(now);
 }
@@ -40,7 +52,7 @@ void Link::receive(const uint8_t *data, size_t length, uint32_t now) {
 }
 
 void Link::loop(uint32_t now) {
-  if (this->reader_.length() != 0 && passed_(now, this->last_byte_at_, this->config_.line_quiet_ms))
+  if (this->reader_.length() != 0 && passed(now, this->last_byte_at_, this->config_.line_quiet_ms))
     this->give_up_partial_frame_(now);
   // Until start() the link only listens
   if (!this->running_)
@@ -49,12 +61,11 @@ void Link::loop(uint32_t now) {
   if (this->waiting_) {
     // The timeout counts from the end of the frame, and waits on while an answer is coming in
     const uint32_t wait = wire_time_ms(this->current_.frame.size) + this->config_.timeout_ms;
-    if (this->reader_.length() != 0 || !passed_(now, this->current_sent_at_, wait))
+    if (this->reader_.length() != 0 || !passed(now, this->current_sent_at_, wait))
       return;
     if (this->attempts_ >= this->config_.num_attempts) {
       this->finish_(RequestResult::REQUEST_RESULT_GIVEN_UP, 0);
-    } else if (passed_(now, this->last_write_at_,
-                       wire_time_ms(this->last_write_length_) + this->config_.frame_gap_ms)) {
+    } else if (passed(now, this->last_write_at_, wire_time_ms(this->last_write_length_) + this->config_.frame_gap_ms)) {
       this->send_(this->current_, now);
       return;
     } else {
@@ -63,7 +74,7 @@ void Link::loop(uint32_t now) {
   }
 
   if (this->sent_any_ &&
-      !passed_(now, this->last_write_at_, wire_time_ms(this->last_write_length_) + this->config_.frame_gap_ms))
+      !passed(now, this->last_write_at_, wire_time_ms(this->last_write_length_) + this->config_.frame_gap_ms))
     return;
   Request request;
   if (this->next_request_(now, request)) {
@@ -113,7 +124,7 @@ bool Link::next_request_(uint32_t now, Request &request) {
   }
 
   request.purpose = Purpose::PURPOSE_POLL;
-  if (passed_(now, this->last_network_status_at_, this->config_.network_status_interval_ms)) {
+  if (passed(now, this->last_network_status_at_, this->config_.network_status_interval_ms)) {
     request.frame = this->network_status_(false).to_frame();
     request.expects_answer = false;
     this->last_network_status_at_ = now;
@@ -121,7 +132,7 @@ bool Link::next_request_(uint32_t now, Request &request) {
   }
   if (this->next_follow_me_request_(now, request))
     return true;
-  if (!this->state_polled_ || passed_(now, this->last_state_poll_at_, this->config_.update_interval_ms)) {
+  if (!this->state_polled_ || passed(now, this->last_state_poll_at_, this->config_.update_interval_ms)) {
     request.frame = mideai_protocol::GetStateCommand{}.to_frame(this->next_message_id());
     this->state_polled_ = true;
     this->last_state_poll_at_ = now;
@@ -134,7 +145,7 @@ bool Link::next_request_(uint32_t now, Request &request) {
     if ((groups & bit) == 0)
       continue;
     const uint32_t interval = group == 4 ? this->config_.power_interval_ms : this->config_.group_interval_ms;
-    if ((this->groups_polled_ & bit) != 0 && !passed_(now, this->last_group_poll_at_[group], interval))
+    if ((this->groups_polled_ & bit) != 0 && !passed(now, this->last_group_poll_at_[group], interval))
       continue;
     mideai_protocol::GetGroupDataCommand command;
     command.group = group;
@@ -142,6 +153,15 @@ bool Link::next_request_(uint32_t now, Request &request) {
     request.group = group;
     this->groups_polled_ |= bit;
     this->last_group_poll_at_[group] = now;
+    return true;
+  }
+  const mideai_protocol::GetPropertiesCommand properties = this->properties_to_poll_();
+  if (properties.count != 0 && !this->properties_dead_ &&
+      (!this->properties_polled_ || passed(now, this->last_properties_poll_at_, this->config_.group_interval_ms))) {
+    request.frame = properties.to_frame(this->next_message_id());
+    request.properties = true;
+    this->properties_polled_ = true;
+    this->last_properties_poll_at_ = now;
     return true;
   }
   return false;
@@ -167,6 +187,11 @@ void Link::write_(const uint8_t *data, size_t length, uint32_t now) {
 
 void Link::finish_(RequestResult result, uint32_t reply_ms) {
   this->waiting_ = false;
+  // Only request_set_state and request_display count them, and each is finished once
+  if (this->current_.tracked == Tracked::TRACKED_SET_STATE)
+    this->set_states_pending_--;
+  if (this->current_.tracked == Tracked::TRACKED_DISPLAY_TOGGLE)
+    this->display_toggles_pending_--;
   if (this->current_.purpose == Purpose::PURPOSE_START_UP) {
     switch (this->step_) {
       case Step::STEP_CAPABILITIES:
@@ -190,12 +215,28 @@ void Link::finish_(RequestResult result, uint32_t reply_ms) {
       this->dead_groups_ |= 1u << group;
     }
   }
+  if (this->current_.properties) {
+    if (result == RequestResult::REQUEST_RESULT_ANSWERED) {
+      this->properties_failures_ = 0;
+    } else if (++this->properties_failures_ >= this->config_.dead_group_polls) {
+      this->properties_dead_ = true;
+    }
+  }
   this->listener_->on_request_done(this->current_.frame, result, reply_ms);
 }
 
 bool Link::handle_frame_(const uint8_t *frame, size_t length, uint32_t now) {
+  const float power_before = this->state_.real_time_power;
   ParseResult result =
       mideai_protocol::parse_frame(frame, length, this->state_, this->capabilities_, this->config_.parse_options);
+  if (result.type == ResponseType::RESPONSE_TYPE_OUTDOOR_UNIT_REPORT) {
+    this->outdoor_unit_power_seen_ = true;
+  } else if (this->outdoor_unit_power_seen_ && result.type == ResponseType::RESPONSE_TYPE_GROUP_4) {
+    this->state_.real_time_power = power_before;
+  } else if (this->outdoor_unit_power_seen_ && result.type == ResponseType::RESPONSE_TYPE_GROUP_1 &&
+             this->state_.compressor_frequency == 0) {
+    this->state_.real_time_power = 0;
+  }
   this->listener_->on_frame(Direction::DIRECTION_RECEIVED, frame, length, result.error);
   if (result.error != FrameError::FRAME_ERROR_NONE)
     return false;
@@ -213,7 +254,10 @@ bool Link::handle_frame_(const uint8_t *frame, size_t length, uint32_t now) {
   }
 
   if (result.type == ResponseType::RESPONSE_TYPE_STATE) {
-    this->state_known_ = true;
+    // Only the whole state (C0) is known; the unrequested report (A0) lacks Fahrenheit, follow me and more
+    if (frame[mideai_protocol::FRAME_HEADER_LENGTH] ==
+        static_cast<uint8_t>(mideai_protocol::ResponseId::RESPONSE_ID_STATE))
+      this->state_known_ = true;
     if (this->state_.follow_me && this->follow_me_wanted())
       this->follow_me_confirmed_ = true;
   }
@@ -267,6 +311,10 @@ NetworkStatusCommand Link::network_status_(bool answer) const {
 }
 
 bool Link::request(const Frame &frame, bool expects_answer) {
+  return this->enqueue_(frame, expects_answer, Tracked::TRACKED_NONE);
+}
+
+bool Link::enqueue_(const Frame &frame, bool expects_answer, Tracked tracked) {
   if (this->queue_count_ == REQUEST_QUEUE_SIZE)
     return false;
   Request &request = this->queue_[(this->queue_head_ + this->queue_count_) % REQUEST_QUEUE_SIZE];
@@ -274,8 +322,37 @@ bool Link::request(const Frame &frame, bool expects_answer) {
   request.expects_answer = expects_answer;
   request.purpose = Purpose::PURPOSE_USER;
   request.group = 0;
+  request.properties = false;
+  request.tracked = tracked;
   this->queue_count_++;
   return true;
+}
+
+// Whether the unit's capabilities offer a property: for those a capability speaks for. The others are always asked for.
+static bool property_offered(const Capabilities &capabilities, mideai_protocol::PropertyId id) {
+  switch (id) {
+    case mideai_protocol::PropertyId::PROPERTY_ID_WIND_ON_ME:
+      return capabilities.wind_on_me;
+    case mideai_protocol::PropertyId::PROPERTY_ID_WIND_OFF_ME:
+      return capabilities.wind_off_me;
+    // The louver positions (0x0009, 0x000A), as midea-lan asks for them: only on a unit that lists them
+    case mideai_protocol::PropertyId::PROPERTY_ID_SWING_UD_ANGLE:
+      return capabilities.swing_vertical_angle;
+    case mideai_protocol::PropertyId::PROPERTY_ID_SWING_LR_ANGLE:
+      return capabilities.swing_horizontal_angle;
+    default:
+      return true;
+  }
+}
+
+mideai_protocol::GetPropertiesCommand Link::properties_to_poll_() const {
+  mideai_protocol::GetPropertiesCommand properties;
+  const mideai_protocol::GetPropertiesCommand &wanted = this->config_.poll_properties;
+  for (uint8_t i = 0; i < wanted.count; i++) {
+    if (property_offered(this->capabilities_, wanted.properties[i]))
+      properties.add(wanted.properties[i]);
+  }
+  return properties;
 }
 
 uint8_t Link::next_message_id() { return ++this->message_id_; }
@@ -294,16 +371,43 @@ namespace esphome::mideai_link {
 bool Link::follow_me_wanted() const { return this->follow_me_enabled_ && std::isfinite(this->follow_me_temperature_); }
 
 bool Link::request_set_state(const SetStateCommand &command) {
-  if (!this->follow_me_wanted())
-    return this->request(command.to_frame(this->next_message_id()));
-  SetStateCommand with_follow_me = command;
-  with_follow_me.follow_me = true;
-  if (!this->request(with_follow_me.to_frame(this->next_message_id())))
+  SetStateCommand sent = command;
+  const bool follow_me = this->follow_me_wanted();
+  if (follow_me)
+    sent.follow_me = true;
+  if (!this->enqueue_(sent.to_frame(this->next_message_id()), true, Tracked::TRACKED_SET_STATE))
     return false;
-  this->follow_me_flag_sent_ = true;
-  this->follow_me_due_ = true;
+  this->pending_set_state_ = sent;
+  this->set_states_pending_++;
+  if (follow_me) {
+    this->follow_me_flag_sent_ = true;
+    this->follow_me_due_ = true;
+  }
   return true;
 }
+
+SetStateCommand Link::set_state_base() const {
+  if (this->set_states_pending_ == 0)
+    return SetStateCommand::from_state(this->state_);
+  SetStateCommand base = this->pending_set_state_;
+  base.beep_on = false;
+  base.filter_reset = false;
+  return base;
+}
+
+bool Link::request_display(bool on) {
+  if (!this->state_known_)
+    return false;
+  if (this->display_on_expected() == on)
+    return true;
+  if (!this->enqueue_(mideai_protocol::ToggleDisplayCommand{}.to_frame(this->next_message_id()), true,
+                      Tracked::TRACKED_DISPLAY_TOGGLE))
+    return false;
+  this->display_toggles_pending_++;
+  return true;
+}
+
+bool Link::display_on_expected() const { return this->state_.display_on != (this->display_toggles_pending_ % 2 == 1); }
 
 void Link::set_follow_me(bool enabled) {
   const bool was_wanted = this->follow_me_wanted();
@@ -349,7 +453,7 @@ bool Link::next_follow_me_request_(uint32_t now, Request &request) {
   // The flag: at first, at once when the unit dropped follow me after taking it, else every interval, so a
   // unit without follow me is not sent set state over and over
   if (!this->state_.follow_me && (!this->follow_me_flag_sent_ || this->follow_me_confirmed_ ||
-                                  passed_(now, this->follow_me_flag_at_, this->config_.follow_me_interval_ms))) {
+                                  passed(now, this->follow_me_flag_at_, this->config_.follow_me_interval_ms))) {
     SetStateCommand command = SetStateCommand::from_state(this->state_);
     command.follow_me = true;
     request.frame = command.to_frame(this->next_message_id());
@@ -365,10 +469,10 @@ bool Link::next_follow_me_request_(uint32_t now, Request &request) {
   // me off, the flag went out above.)
   const uint8_t value = SetFollowMeTemperatureCommand::encode_temperature(this->follow_me_temperature_);
   const bool first = this->follow_me_sent_value_ == SetFollowMeTemperatureCommand::NO_TEMPERATURE;
-  const bool changed = value != this->follow_me_sent_value_ &&
-                       passed_(now, this->follow_me_sent_at_, this->config_.follow_me_min_gap_ms);
+  const bool changed =
+      value != this->follow_me_sent_value_ && passed(now, this->follow_me_sent_at_, this->config_.follow_me_min_gap_ms);
   if (!this->follow_me_due_ && !first && !changed &&
-      !passed_(now, this->follow_me_sent_at_, this->config_.follow_me_interval_ms))
+      !passed(now, this->follow_me_sent_at_, this->config_.follow_me_interval_ms))
     return false;
   this->follow_me_due_ = false;
   SetFollowMeTemperatureCommand command;

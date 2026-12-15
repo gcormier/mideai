@@ -23,4 +23,4 @@ climate:
     supported_swing_modes: [VERTICAL, HORIZONTAL, BOTH]
     supported_presets: [ECO, BOOST, SLEEP]
     custom_presets: [FREEZE_PROTECTION]
-    custom_fan_modes: [SILENT, TURBO]
+    custom_fan_modes: [TURBO, SILENT]  # out of order: sorted by speed

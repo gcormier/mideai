@@ -10,27 +10,27 @@ class LinkListenTest : public LinkTest {};
 MIDEAI_LINK_TEST_SUITE(LinkListenTest);
 
 TEST_P(LinkListenTest, NothingIsSentBeforeStart) {
-  this->run_until(5000);
+  this->run_until_(5000);
   EXPECT_TRUE(this->listener_.written.empty());
 }
 
 TEST_P(LinkListenTest, FramesAreReportedAndParsedBeforeStart) {
-  this->unit_sends(100, authors_first_dimstal_unit::state());
+  this->unit_sends_(100, authors_first_dimstal_unit::state());
   ASSERT_EQ(this->listener_.frames.size(), 1u);
   EXPECT_EQ(this->listener_.frames[0].direction, Direction::DIRECTION_RECEIVED);
   EXPECT_EQ(this->listener_.responses.size(), 1u);
-  EXPECT_FLOAT_EQ(this->link().state().target_temperature, 22.0f);
+  EXPECT_FLOAT_EQ(this->get_link_().state().target_temperature, 22.0f);
 }
 
 TEST_P(LinkListenTest, NetworkStatusQueryIsNotAnsweredBeforeStart) {
-  this->unit_sends(100, network_status_query());
-  this->run_until(1000);
+  this->unit_sends_(100, network_status_query());
+  this->run_until_(1000);
   EXPECT_TRUE(this->listener_.written.empty());
 }
 
 TEST_P(LinkListenTest, NotificationIsNotEchoedBeforeStart) {
-  this->unit_sends(100, notification());
-  this->run_until(1000);
+  this->unit_sends_(100, notification());
+  this->run_until_(1000);
   EXPECT_TRUE(this->listener_.written.empty());
 }
 
@@ -38,10 +38,10 @@ TEST_P(LinkListenTest, NotificationIsNotEchoedBeforeStart) {
 TEST_P(LinkListenTest, RequestWaitsForStart) {
   GetGroupDataCommand command;
   command.group = 5;
-  ASSERT_TRUE(this->link().request(command.to_frame(this->link().next_message_id())));
-  this->run_until(2000);
+  ASSERT_TRUE(this->get_link_().request(command.to_frame(this->get_link_().next_message_id())));
+  this->run_until_(2000);
   EXPECT_TRUE(this->listener_.written.empty());
-  this->start(2000);
+  this->start_(2000);
   ASSERT_FALSE(this->listener_.written.empty());
   EXPECT_EQ(describe(this->listener_.written[0].bytes), "group 5");
 }
@@ -49,9 +49,9 @@ TEST_P(LinkListenTest, RequestWaitsForStart) {
 // After start() the link answers what the unit sends unasked, as always.
 TEST_P(LinkListenTest, NetworkStatusQueryIsAnsweredAfterStart) {
   ASSERT_NO_FATAL_FAILURE(this->started_());
-  this->run_until(4500);
+  this->run_until_(4500);
   const size_t before = this->listener_.written.size();
-  this->unit_sends(4600, network_status_query());
+  this->unit_sends_(4600, network_status_query());
   ASSERT_GT(this->listener_.written.size(), before);
   EXPECT_EQ(this->listener_.written[before].bytes[9], 0x63);
 }
@@ -59,14 +59,14 @@ TEST_P(LinkListenTest, NetworkStatusQueryIsAnsweredAfterStart) {
 // start() again runs the start-up again, from the electronic id query, once frame_gap allows.
 TEST_P(LinkListenTest, StartAgainRunsTheStartUpAgain) {
   ASSERT_NO_FATAL_FAILURE(this->started_());
-  this->run_until(5000);
+  this->run_until_(5000);
   const size_t before = this->listener_.written.size();
-  this->start(5000);
-  this->run_until(5000 + 400);
+  this->start_(5000);
+  this->run_until_(5000 + 400);
   ASSERT_GT(this->listener_.written.size(), before);
   EXPECT_EQ(this->listener_.written[before].bytes, bytes_of(GetElectronicIdCommand{}.to_frame()));
-  this->run_until(9000);
-  EXPECT_TRUE(this->link().started());
+  this->run_until_(9000);
+  EXPECT_TRUE(this->get_link_().started());
 }
 
 }  // namespace esphome::mideai_link::testing

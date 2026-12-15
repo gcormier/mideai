@@ -23,9 +23,10 @@ uv pip install --python "$dev/venv/bin/python" -r "$dev/requirements.txt" -r "$d
 uv pip install --python "$dev/venv/bin/python" "gcovr==8.9"
 
 # Link our components and tests into the checkout at the paths they will have upstream.
-for component in mideai mideai_protocol mideai_link mideai_sensors; do
+for path in "$root"/esphome/components/mideai*; do
+  component="$(basename "$path")"
   ln -sfn "$root/esphome/components/$component" "$dev/esphome/components/$component"
-  # mideai_sensors has no tests of its own: they run with the hub's, which loads it
+  # The entity components the hub loads have no tests of their own: they run with the hub's, which loads them
   if [ -d "$root/tests/components/$component" ]; then
     ln -sfn "$root/tests/components/$component" "$dev/tests/components/$component"
   fi
@@ -35,4 +36,8 @@ done
 ln -sfn "$dev/tests/test_build_components" "$root/tests/test_build_components"
 # The hub's YAML tests (pytest, ESPHome's component_tests)
 ln -sfn "$root/tests/component_tests/mideai" "$dev/tests/component_tests/mideai"
+# ESPHome's clang-format and clang-tidy configs at our root (gitignored), so any clang-format run here, by hand,
+# an editor or a hook, finds ESPHome's style and not clang-format's 80-column fallback
+ln -sfn "$dev/.clang-format" "$root/.clang-format"
+ln -sfn "$dev/.clang-tidy" "$root/.clang-tidy"
 echo "Ready. Run script/test to run the unit tests."

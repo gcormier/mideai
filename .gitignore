@@ -2,3 +2,6 @@
 /.esphome-dev/
 .DS_Store
 /tests/test_build_components
+# ESPHome's configs, linked by script/setup-dev
+/.clang-format
+/.clang-tidy

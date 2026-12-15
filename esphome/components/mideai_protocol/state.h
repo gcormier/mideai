@@ -102,7 +102,7 @@ struct State {
   bool display_on{false};
   bool freeze_protection{false};
   bool follow_me{false};
-  bool purifier{false};
+  bool ioniser{false};
   bool aux_heat{false};
   bool independent_aux_heat{false};
   // midea-lan, state response and state report
@@ -126,8 +126,11 @@ struct State {
   bool ieco{false};
   bool out_silent{false};
   bool sound{false};
-  // The unit reported guide strips (louvres of four-way cassette units), which mideai does not support yet:
-  // the device layer warns (C-08)
+  // The airflow follows (on me) or avoids (off me) the person the unit sees (C-29)
+  bool wind_on_me{false};
+  bool wind_off_me{false};
+  // The unit reported guide strips (louvres of four-way cassette units), which mideai does not support yet: the device
+  // layer warns (C-08)
   bool guide_strips{false};
   // midea-lan
   bool degerming{false};

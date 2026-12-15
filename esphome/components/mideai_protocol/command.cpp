@@ -6,8 +6,6 @@
 
 namespace esphome::mideai_protocol {
 
-// Not implemented yet: written test first (see docs/DECISIONS.md, D-004).
-
 size_t encode_property(const PropertySetting &setting, uint8_t *out, size_t capacity) {
   std::array<uint8_t, MAX_PROPERTY_LENGTH> value{};
   size_t length = 1;
@@ -18,6 +16,8 @@ size_t encode_property(const PropertySetting &setting, uint8_t *out, size_t capa
     case PropertyId::PROPERTY_ID_DEGERMING:
     case PropertyId::PROPERTY_ID_SELF_CLEAN:
     case PropertyId::PROPERTY_ID_SOUND:
+    case PropertyId::PROPERTY_ID_WIND_ON_ME:
+    case PropertyId::PROPERTY_ID_WIND_OFF_ME:
       value[0] = v ? 0x01 : 0x00;
       break;
     case PropertyId::PROPERTY_ID_BREEZE_AWAY:
@@ -88,14 +88,15 @@ std::optional<uint8_t> decode_property(PropertyId id, const uint8_t *data, size_
     case PropertyId::PROPERTY_ID_FLASH:
     case PropertyId::PROPERTY_ID_SELF_CLEAN:
     case PropertyId::PROPERTY_ID_SOUND:
+    case PropertyId::PROPERTY_ID_WIND_OFF_ME:
       return data[0] != 0;
+    case PropertyId::PROPERTY_ID_WIND_ON_ME:
+      // 2 is wind off me on units without 0x0033 (C-29)
+      return data[0] == 1;
     case PropertyId::PROPERTY_ID_BREEZE_AWAY:
       return data[0] == 2;
-    case PropertyId::PROPERTY_ID_CASCADE:
-      // wind around, wind around up and down
-      return data[0] ? data[1] : 0;
-    case PropertyId::PROPERTY_ID_FRESH_AIR:
-      // power, fan speed, fixed 0xFF
+    case PropertyId::PROPERTY_ID_CASCADE:    // wind around, wind around up and down
+    case PropertyId::PROPERTY_ID_FRESH_AIR:  // power, fan speed, fixed 0xFF
       return data[0] ? data[1] : 0;
     case PropertyId::PROPERTY_ID_IECO:
       // number, switch
@@ -121,10 +122,10 @@ PropertyReader::PropertyReader(const uint8_t *payload, size_t length) : payload_
 }
 
 bool PropertyReader::next(PropertyEntry &entry) {
-  // Capabilities and their notifications (0xB5) have no result byte, everything else has one
-  const size_t header = payload_[0] == static_cast<uint8_t>(ResponseId::RESPONSE_ID_CAPABILITIES) ? 3 : 4;
   if (length_ < 2)
     return false;
+  // Capabilities and their notifications (0xB5) have no result byte, everything else has one
+  const size_t header = payload_[0] == static_cast<uint8_t>(ResponseId::RESPONSE_ID_CAPABILITIES) ? 3 : 4;
   while (remaining_ > 0) {
     if (length_ - offset_ < header)
       return false;
@@ -224,7 +225,7 @@ SetStateCommand SetStateCommand::from_state(const State &state) {
   command.freeze_protection = state.freeze_protection;
   command.fahrenheit = state.fahrenheit;
   command.follow_me = state.follow_me;
-  command.purifier = state.purifier;
+  command.ioniser = state.ioniser;
   command.aux_heat = state.aux_heat;
   command.independent_aux_heat = state.independent_aux_heat;
   command.power_saving = state.power_saving;
@@ -265,9 +266,10 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   body[6] = 0x00;
   body[7] = 0x30 | (this->swing_mode & 0x3F);
   body[8] = (this->follow_me ? 0x80 : 0) | (this->turbo ? 0x20 : 0) | (this->power_saving ? 0x08 : 0);
-  body[9] = (this->eco ? 0x80 : 0) | (this->purifier ? 0x20 : 0) | (this->force_aux_heat ? 0x10 : 0) |
+  body[9] = (this->eco ? 0x80 : 0) | (this->ioniser ? 0x20 : 0) | (this->force_aux_heat ? 0x10 : 0) |
             (this->aux_heat ? 0x08 : 0) | (this->dry ? 0x04 : 0) | (this->smart_eye ? 0x01 : 0);
-  body[10] = (this->fahrenheit ? 0x04 : 0) | (this->turbo ? 0x02 : 0) | (this->sleep ? 0x01 : 0);
+  body[10] = (this->filter_reset ? 0x80 : 0) | (this->fahrenheit ? 0x04 : 0) | (this->turbo ? 0x02 : 0) |
+             (this->sleep ? 0x01 : 0);
   body[17] = this->natural_wind ? 0x40 : 0;
   // Byte 19 (C-24), as Midea's 2024 Lua plugin builds it. UNTESTED: none of our units can show the difference,
   // and we are not sure this is right.
@@ -289,6 +291,7 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   if (this->operational_mode == 3 || this->operational_mode == 6)
     body[19] = this->target_humidity & 0x7F;
   body[21] = this->freeze_protection ? 0x80 : 0;
+  // Bit 3 is also the fresh air filter reset in Midea's Lua and midea-local, not sent (C-28)
   body[22] = (this->independent_aux_heat ? 0x08 : 0) | (this->comfort_mode ? 0x01 : 0);
   return build_command_frame(FrameType::FRAME_TYPE_CONTROL, body.data(), body.size(), message_id);
 }

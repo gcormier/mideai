@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstdint>
 #include <ostream>
-#include <ostream>
 #include <string_view>
 #include <vector>
 
@@ -25,6 +24,7 @@ struct StateCase {
   float outdoor;  // NAN when the unit does not report it
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const StateCase &c, std::ostream *os) { *os << c.source << ": " << c.hex; }
 
 static void expect_temperatures(const State &state, const StateCase &c) {
@@ -108,6 +108,7 @@ struct TargetCase {
   float target;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const TargetCase &c, std::ostream *os) { *os << c.source << ": " << c.hex; }
 
 class MsmartNgTargetTemperatureTest : public ::testing::TestWithParam<TargetCase> {};

@@ -74,6 +74,7 @@ struct GroupThreeCase {
   uint16_t actual_speed;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const GroupThreeCase &c, std::ostream *os) { *os << c.name; }
 
 class OwnCapturesAuthorsFirstDimstalUnitGroupThreeTest : public ::testing::TestWithParam<GroupThreeCase> {};
@@ -111,6 +112,21 @@ static Capabilities parse_capabilities_replies() {
     EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_CAPABILITIES);
   }
   return capabilities;
+}
+
+// Which ids the unit reported: those it says it lacks can be told from those it does not mention (D-023).
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, ReportedCapabilities) {
+  Capabilities c = parse_capabilities_replies();
+  EXPECT_EQ(c.reported_count, 18);
+  for (uint16_t id : {0x0212, 0x0018, 0x0214, 0x0215, 0x0216, 0x021A, 0x0210, 0x021F, 0x0225,   // first page
+                      0x0040, 0x021E, 0x0213, 0x0222, 0x0219, 0x0039, 0x0042, 0x0009, 0x000A})  // second page
+    EXPECT_TRUE(c.reported(id)) << id;
+  // Reported, and not offered: target humidity, aux electric heat
+  EXPECT_FALSE(c.humidity());
+  EXPECT_FALSE(c.aux_electric_heat);
+  // Not mentioned
+  EXPECT_FALSE(c.reported(0x0217));
+  EXPECT_FALSE(c.reported(0x004B));
 }
 
 TEST(OwnCapturesAuthorsFirstDimstalUnitTest, Capabilities) {
@@ -359,6 +375,61 @@ TEST(OwnCapturesAuthorsFirstDimstalUnitTest, FrostProtection) {
             ResponseType::RESPONSE_TYPE_STATE);
   EXPECT_FALSE(state.freeze_protection);
   EXPECT_FLOAT_EQ(state.target_temperature, 20.0f);
+}
+
+// The louver positions (0x0009, 0x000A), 2026-12-14, heating at 21 C, swing off, with the louver selects. The
+// properties poll first reported both as 0, though the unit did not swing. Set properties with the prompt tone
+// off and the vertical angle 50 was taken (result 0 for both) and the answer carried the angle; the next poll
+// reported it. Then horizontal 1 and vertical 1, the same. With vertical swing on, the poll reported vertical 0
+// and horizontal still 1; with swing off again, vertical stayed 0.
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, LouverPositions) {
+  SetPropertiesCommand command;
+  command.add({PropertyId::PROPERTY_ID_BUZZER, 0});
+  command.add({PropertyId::PROPERTY_ID_SWING_UD_ANGLE, 50});
+  const Frame sent = command.to_frame(0x64);
+  EXPECT_EQ(std::vector<uint8_t>(sent.data.begin(), sent.data.begin() + sent.size),
+            from_hex("aa16ac00000000000202b0021a0001000900013264bf0e"));
+
+  const std::pair<const char *, std::pair<uint8_t, uint8_t>> cases[] = {
+      // The poll before: both 0
+      {"aa1dac00000000000203b103390000010009000001000a00000100002906", {0, 0}},
+      // The answer to set properties, vertical 50, and the next poll
+      {"aa18ac00000000000202b0021a000001000900000132000926", {50, 0}},
+      {"aa1dac00000000000203b103390000010009000001320a000001000047b6", {50, 0}},
+      // Horizontal 1, vertical 1: the answers, then the poll
+      {"aa18ac00000000000202b0021a000001000a00000101002837", {50, 1}},
+      {"aa18ac00000000000202b0021a0000010009000001010071ef", {1, 1}},
+      {"aa1dac00000000000203b103390000010009000001010a0000010100d05d", {1, 1}},
+      // Vertical swing on, then off again: vertical 0
+      {"aa1dac00000000000203b103390000010009000001000a0000010100ed41", {0, 1}},
+  };
+  State state;
+  for (const auto &[hex, angles] : cases) {
+    const ParseResult result = parse(hex, state);
+    EXPECT_EQ(result.error, FrameError::FRAME_ERROR_NONE) << hex;
+    EXPECT_EQ(result.type, ResponseType::RESPONSE_TYPE_PROPERTIES) << hex;
+    EXPECT_EQ(state.swing_vertical_angle, angles.first) << hex;
+    EXPECT_EQ(state.swing_horizontal_angle, angles.second) << hex;
+  }
+}
+// The vertical louver set with the remote, 2026-12-14, heating, fan auto: swing on (both positions 0, the
+// horizontal 1 set before cleared), then the remote's five positions from top to bottom. The properties poll
+// reported 1, 25, 50, 75 and 100: the values the louver selects send, in the order of their options.
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, LouverPositionsFromTheRemote) {
+  const std::pair<const char *, uint8_t> cases[] = {
+      {"aa1dac00000000000203b103390000010009000001000a00000100002906", 0},
+      {"aa1dac00000000000203b103390000010009000001010a0000010000141a", 1},
+      {"aa1dac00000000000203b103390000010009000001190a00000100001ef8", 25},
+      {"aa1dac00000000000203b103390000010009000001320a000001000047b6", 50},
+      {"aa1dac00000000000203b1033900000100090000014b0a0000010000588c", 75},
+      {"aa1dac00000000000203b103390000010009000001640a0000010000f5d6", 100},
+  };
+  State state;
+  for (const auto &[hex, angle] : cases) {
+    ASSERT_EQ(parse(hex, state).type, ResponseType::RESPONSE_TYPE_PROPERTIES) << hex;
+    EXPECT_EQ(state.swing_vertical_angle, angle) << hex;
+    EXPECT_EQ(state.swing_horizontal_angle, 0) << hex;
+  }
 }
 
 }  // namespace esphome::mideai_protocol::testing::own_captures

@@ -32,6 +32,7 @@ struct EnergyCase {
   float real_time_power;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const EnergyCase &c, std::ostream *os) { *os << c.source; }
 
 // test_energy_usage: BCD values. All zero means the unit has no energy monitoring.

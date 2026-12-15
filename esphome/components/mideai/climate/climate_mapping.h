@@ -36,7 +36,8 @@ static constexpr uint8_t SWING_VERTICAL = 0x0C;
 static constexpr uint8_t SWING_HORIZONTAL = 0x03;
 static constexpr uint8_t SWING_BOTH = 0x0F;
 
-// midea's custom fan modes and preset
+// The custom fan modes and preset, named as Home Assistant writes its own modes ("Low"), so they look alike in its
+// pickers. The YAML writes them upper case (__init__.py).
 extern const char *const FAN_MODE_SILENT;
 extern const char *const FAN_MODE_TURBO;
 extern const char *const PRESET_FREEZE_PROTECTION;
@@ -46,12 +47,14 @@ static constexpr float DEFAULT_TARGET_TEMPERATURE = mideai_protocol::SetStateCom
 
 struct FanMode {
   climate::ClimateFanMode mode{climate::CLIMATE_FAN_AUTO};
-  const char *custom{nullptr};  // set for a custom fan mode, then `mode` is not used
+  // Set for a custom fan mode. `mode` is then the closest standard one, shown when the YAML does not list it.
+  const char *custom{nullptr};
 };
 
 struct Preset {
   climate::ClimatePreset preset{climate::CLIMATE_PRESET_NONE};
-  const char *custom{nullptr};  // set for a custom preset, then `preset` is not used
+  // Set for a custom preset. `preset` is then none, shown when the YAML does not list it.
+  const char *custom{nullptr};
 };
 
 // What a climate call changes; anything not set stays as the unit last reported it.
@@ -71,11 +74,17 @@ FanMode to_fan_mode(uint8_t speed);
 climate::ClimateSwingMode to_swing_mode(uint8_t swing);
 Preset to_preset(const mideai_protocol::State &state);
 
+// Set state for a change, built on `base`: what the next set state starts from (Link::set_state_base), the state as the
+// unit reported it unless a set state still waits for its answer. Leaving dry mode sends fan auto (C-30).
+mideai_protocol::SetStateCommand to_command(const mideai_protocol::SetStateCommand &base, const Change &change);
+// The same, built on the state as the unit reported it.
 mideai_protocol::SetStateCommand to_command(const mideai_protocol::State &state, const Change &change);
 
-// The modes, presets and swing modes the unit reports (autoconf). Fan auto, low, medium and high are always
-// there, as in midea; custom fan modes and presets are the entity's.
+// The modes, presets and swing modes the unit reports (autoconf), and fan only and sleep, which every unit has. Fan
+// auto, low, medium and high are always there, as in midea; custom fan modes and presets are the entity's.
 void add_traits(climate::ClimateTraits &traits, const mideai_protocol::Capabilities &capabilities);
+// Every mode, preset and swing mode the protocol can send: for a unit whose capabilities are not known.
+void add_all_traits(climate::ClimateTraits &traits);
 float min_temperature(const mideai_protocol::Capabilities &capabilities);
 float max_temperature(const mideai_protocol::Capabilities &capabilities);
 

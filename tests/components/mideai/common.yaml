@@ -18,6 +18,8 @@ mideai:
   log_frames: true
   start_on_boot: false
   energy_format: bcd
+  supported_switches: [display]
+  supported_selects: [vertical_louver]
 
 climate:
   - platform: mideai

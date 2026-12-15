@@ -17,7 +17,8 @@ class MideaiSensors : public Component, public Parented<mideai::Mideai> {
   void setup() override;
   void dump_config() override;
 
-  // Call after set_parent: a sensor that needs a group of data makes the hub ask for it.
+  // Call after set_parent: a sensor that needs a group of data makes the hub ask for it, and one a capability
+  // speaks for is shown only if the unit offers it (D-023).
   void set_sensor(SensorType type, sensor::Sensor *sensor);
 
  protected:

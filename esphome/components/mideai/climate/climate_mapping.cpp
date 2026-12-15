@@ -11,9 +11,9 @@ using mideai_protocol::Capabilities;
 using mideai_protocol::SetStateCommand;
 using mideai_protocol::State;
 
-const char *const FAN_MODE_SILENT = "SILENT";
-const char *const FAN_MODE_TURBO = "TURBO";
-const char *const PRESET_FREEZE_PROTECTION = "FREEZE_PROTECTION";
+const char *const FAN_MODE_SILENT = "Silent";
+const char *const FAN_MODE_TURBO = "Turbo";
+const char *const PRESET_FREEZE_PROTECTION = "Freeze protection";
 
 ClimateMode to_climate_mode(const State &state) {
   if (!state.power_on)
@@ -41,6 +41,7 @@ FanMode to_fan_mode(uint8_t speed) {
   if (speed == 0 || speed > FAN_SPEED_TURBO) {
     fan.mode = CLIMATE_FAN_AUTO;
   } else if (speed <= FAN_SPEED_SILENT) {
+    fan.mode = CLIMATE_FAN_LOW;
     fan.custom = FAN_MODE_SILENT;
   } else if (speed <= FAN_SPEED_LOW) {
     fan.mode = CLIMATE_FAN_LOW;
@@ -49,6 +50,7 @@ FanMode to_fan_mode(uint8_t speed) {
   } else if (speed <= FAN_SPEED_HIGH) {
     fan.mode = CLIMATE_FAN_HIGH;
   } else {
+    fan.mode = CLIMATE_FAN_HIGH;
     fan.custom = FAN_MODE_TURBO;
   }
   return fan;
@@ -125,8 +127,14 @@ static uint8_t to_raw_swing(ClimateSwingMode mode) {
 }
 
 SetStateCommand to_command(const State &state, const Change &change) {
-  // Everything as the unit last reported it
-  SetStateCommand command = SetStateCommand::from_state(state);
+  return to_command(SetStateCommand::from_state(state), change);
+}
+
+static bool is_dry(uint8_t mode) { return mode == MODE_DRY || mode == MODE_SMART_DRY; }
+
+SetStateCommand to_command(const SetStateCommand &base, const Change &change) {
+  // Everything as the unit last reported it, or as the set state before this one asks
+  SetStateCommand command = base;
   command.beep_on = change.beeper;
 
   // Then the change
@@ -134,9 +142,9 @@ SetStateCommand to_command(const State &state, const Change &change) {
     if (*change.mode == CLIMATE_MODE_OFF) {
       command.power_on = false;
     } else {
-      const uint8_t mode = to_raw_mode(*change.mode, state.operational_mode);
+      const uint8_t mode = to_raw_mode(*change.mode, base.operational_mode);
       // A preset belongs to a mode: a change of mode ends it
-      if (mode != state.operational_mode || !state.power_on)
+      if (mode != base.operational_mode || !base.power_on)
         command.eco = command.turbo = command.sleep = command.freeze_protection = false;
       command.power_on = true;
       command.operational_mode = mode;
@@ -149,20 +157,27 @@ SetStateCommand to_command(const State &state, const Change &change) {
   } else if (change.fan_mode.has_value()) {
     command.fan_speed = to_raw_fan(*change.fan_mode);
   }
+  // Units that entered dry mode with a manual fan speed stay in it when they are sent one on the way out (C-30,
+  // esphome/issues#6003): leaving it sends fan auto, whatever fan this change asks for
+  if (command.power_on && is_dry(base.operational_mode) && !is_dry(command.operational_mode))
+    command.fan_speed = FAN_SPEED_AUTO;
   if (change.swing_mode.has_value())
     command.swing_mode = to_raw_swing(*change.swing_mode);
   if (change.custom_preset != nullptr || change.preset.has_value()) {
     command.eco = command.turbo = command.sleep = command.freeze_protection = false;
     if (change.custom_preset != nullptr) {
       command.freeze_protection = true;
-    } else if (*change.preset == CLIMATE_PRESET_ECO) {
-      command.eco = true;
-    } else if (*change.preset == CLIMATE_PRESET_BOOST) {
-      command.turbo = true;
-    } else if (*change.preset == CLIMATE_PRESET_SLEEP) {
-      command.sleep = true;
+    } else {
+      ClimatePreset preset = change.preset.value_or(CLIMATE_PRESET_NONE);
+      command.eco = preset == CLIMATE_PRESET_ECO;
+      command.turbo = preset == CLIMATE_PRESET_BOOST;
+      command.sleep = preset == CLIMATE_PRESET_SLEEP;
     }
   }
+  // Some units report the power saving bit (byte 8, 0x08) with sleep. Sent back, it keeps the unit in sleep, so it
+  // goes when sleep does (dudanov/MideaUART#59).
+  if (base.sleep && !command.sleep)
+    command.power_saving = false;
   return command;
 }
 
@@ -175,6 +190,10 @@ void add_traits(ClimateTraits &traits, const Capabilities &capabilities) {
     traits.add_supported_mode(CLIMATE_MODE_HEAT);
   if (capabilities.dry_mode)
     traits.add_supported_mode(CLIMATE_MODE_DRY);
+  // No capability says so, and every unit has them: msmart-ng and midea-lan always offer fan only, midea-lan
+  // sleep (D-006)
+  traits.add_supported_mode(CLIMATE_MODE_FAN_ONLY);
+  traits.add_supported_preset(CLIMATE_PRESET_SLEEP);
   if (capabilities.turbo_cool || capabilities.turbo_heat)
     traits.add_supported_preset(CLIMATE_PRESET_BOOST);
   if (capabilities.eco)
@@ -185,6 +204,16 @@ void add_traits(ClimateTraits &traits, const Capabilities &capabilities) {
     traits.add_supported_swing_mode(CLIMATE_SWING_HORIZONTAL);
   if (capabilities.swing_vertical && capabilities.swing_horizontal)
     traits.add_supported_swing_mode(CLIMATE_SWING_BOTH);
+}
+
+void add_all_traits(ClimateTraits &traits) {
+  for (ClimateMode mode :
+       {CLIMATE_MODE_HEAT_COOL, CLIMATE_MODE_COOL, CLIMATE_MODE_HEAT, CLIMATE_MODE_DRY, CLIMATE_MODE_FAN_ONLY})
+    traits.add_supported_mode(mode);
+  for (ClimatePreset preset : {CLIMATE_PRESET_ECO, CLIMATE_PRESET_BOOST, CLIMATE_PRESET_SLEEP})
+    traits.add_supported_preset(preset);
+  for (ClimateSwingMode swing : {CLIMATE_SWING_VERTICAL, CLIMATE_SWING_HORIZONTAL, CLIMATE_SWING_BOTH})
+    traits.add_supported_swing_mode(swing);
 }
 
 float min_temperature(const Capabilities &capabilities) {

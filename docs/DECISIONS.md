@@ -86,10 +86,14 @@ from the entities in the YAML as in the code (ARCHITECTURE.md), lets the device 
 **Revised 2026-12-11: `midea` is a floor, not a ceiling.** Everything `midea` offers stays, but where a unit
 can do more (more modes, a wider temperature range, finer fan speeds), `mideai` offers it, from the
 capabilities or from what the protocol can send. Where `midea`'s choices limit that, ours win; the migration
-notes say what differs.
+notes say what differs. Fan only and sleep, for one, are offered on every unit with `autoconf`: no capability speaks
+for them, and every unit has them (msmart-ng and midea-lan always offer fan only, midea-lan sleep). `midea` needs
+them in the YAML. The unit's capabilities are the source: the YAML lists only add what a unit does not report,
+and the README does not recommend them.
 
 **Behaviour** still follows `midea` where `midea` has it: the same climate modes, presets and custom modes
-(`SILENT`, `TURBO`, `FREEZE_PROTECTION`) and the same actions under the `mideai.` prefix (`mideai.follow_me`,
+(`SILENT`, `TURBO`, `FREEZE_PROTECTION` in the YAML; Home Assistant gets "Silent", "Turbo" and "Freeze
+protection", written as it writes its own modes, so they look alike in its pickers) and the same actions under the `mideai.` prefix (`mideai.follow_me`,
 `mideai.display_toggle`, `mideai.swing_step`, `mideai.beeper_on`, `mideai.beeper_off`, `mideai.power_on`,
 `mideai.power_off`, `mideai.power_toggle`). Options keep `midea`'s names where they mean the same.
 
@@ -135,8 +139,8 @@ or removed on its own:
 | `msmart-ng` (`mill1000/midea-msmart`) | `msmart_ng` | MIT |
 | `midea-lan` (`wuwentao/midea-lan`), which continues `midea-local` | `midea_lan` | MIT |
 | `node-mideahvac` (`reneklootwijk/node-mideahvac`) | `node_mideahvac` | MIT |
-| `midea-local` (`chemelli74/midea-local`), planned | `midea_local` | MIT |
-| `midea_ac_lan` (`wuwentao/midea_ac_lan`), planned | `midea_ac_lan` | MIT |
+| `midea-local` (`chemelli74/midea-local`): only its filter reset, the rest is in midea-lan | `midea_local` | MIT |
+| `midea_ac_lan` (`wuwentao/midea_ac_lan`) | `midea_ac_lan` | MIT |
 | Traces shared by the community: in issues and pull requests, or in their own analyses | `community_traces` | per trace, see below |
 | Logs captured by the maintainer | `own_captures` | same as this repository |
 
@@ -145,6 +149,9 @@ Rules:
 - **Attribution:** every source has a `<source>.md` naming the project, its URL, the commit the tests were
   taken from, and its license. Every file derived from a source says so in a header comment. Copyright notices
   required by a source's license are kept in the repository's `THIRD_PARTY_NOTICES.md`.
+- **Device tests:** a source's tests of its device layer go to the test folder of the `mideai` layer doing the
+  same job (`tests/components/mideai_link/`, `tests/components/mideai/`), with the same prefix; the source's
+  `<source>.md` stays in `tests/components/mideai_protocol/` and lists them.
 - **What is taken:** frame byte sequences and the values they should decode to or be built from, as table-driven
   C++ tests. Test code is rewritten in C++ and not translated line by line.
 - **Community traces:** traces are taken wherever they are found: issues, pull requests, forums, other
@@ -198,8 +205,8 @@ upstream as it is.
 
 - `script/test` builds each component's tests on their own. The protocol tests build without `mideai`, so a
   protocol file that includes anything from `mideai` does not compile.
-- `script/check-layers`, run by `script/lint`, fails if a protocol file includes an ESPHome header, and if the
-  device layer in `mideai/` includes one of its entity platforms.
+- `script/check_layers.py`, run by `script/lint`, fails if a protocol file includes an ESPHome header, and if the
+  device layer in `mideai/` includes one of its entity platforms (D-022 has the full rules).
 
 **Consequences:** the protocol's C++ namespace is `esphome::mideai_protocol`, as ESPHome names namespaces after
 components. Both components need a `CODEOWNERS` entry upstream. If the protocol code is ever wanted outside
@@ -254,7 +261,7 @@ node-mideahvac, msmart-ng and midea-lan, and Midea's own Wi-Fi module from its l
 mideai:
   id: authors_first_dimstal_unit
   uart_id: ac_uart        # 9600 baud, 8N1, checked at validation
-  timeout: 300ms
+  timeout: 1000ms
   frame_gap: 300ms
   num_attempts: 3         # 1 to 10
   update_interval: 1s
@@ -316,11 +323,13 @@ running unit, an 0x04 A3 report after a power cycle), and stops once it is talke
 is sent again up to `num_attempts` times, then given up. A user command goes ahead of polling, as in
 MideaUART.
 
-**Timing:** `timeout` and `frame_gap` default to 300 ms. MideaUART waits 2 s and leaves 1 s between frames;
+**Timing:** `frame_gap` defaults to 300 ms and `timeout` to 1 s. MideaUART waits 2 s and leaves 1 s between frames;
 the others wait 2 s. The module's unit starts every reply 50 to 60 ms after the end of the query, and the
 module sends its next frame 116 ms (median) and at least 80 ms after the end of its last one, and waits 300 ms
-for an answer to its appliance info query (blaueis-hvacshark's spec). 300 ms leaves room for a unit slower
-than the module's without making a lost frame costly: a request is given up after about 1 s.
+for an answer to its appliance info query (blaueis-hvacshark's spec). 300 ms was the first default for `timeout`, but
+the Schlafhaus unit (13 requests in 6 minutes given up on after 3 attempts, one reply about 2 s late, 2026-12-13) needs
+more; 1 s cleared the warnings on it and costs nothing on units that answer at once, only a lost frame takes
+longer to give up on: about 3 s.
 
 - `timeout` counts from the end of the sent frame (its last byte leaves 1.04 ms per byte after the write),
   not from the write. While a reply is coming in, the wait is extended until the frame is whole or the line
@@ -345,12 +354,14 @@ command while a poll is in flight), and the tests are mostly written by us rathe
 a measurement shows what they miss.
 
 **Exceptions** are marked in the code (`// GCOVR_EXCL_LINE` and its kin) with the reason, for example a
-branch the compiler adds that no input can take, and listed in review. There are two: the branch gcc adds to `switch (this->step_)` in
+branch the compiler adds that no input can take, and listed in review. There are these: the branch gcc adds to `switch (this->step_)` in
 `mideai_link/link.cpp` for a value outside the enum, and the one ESP_LOGCONFIG without arguments adds to
-`MideaiSensors::dump_config()` (whether its text holds a `%`, fixed at compile time).
+`MideaiSensors::dump_config()` and `MideaiBinarySensors::dump_config()` (whether its text holds a `%`, fixed at
+compile time).
 
 **What is measured:** each component with its own tests. The hub's run (`mideai`) also measures the climate
-platform (`mideai/climate/`) and the sensors (`mideai_sensors/`), whose tests run with it (`MEASURED` in
+platform (`mideai/climate/`), the sensors (`mideai_sensors/`), the binary sensors (`mideai_binary_sensors/`) and
+the buttons (`mideai_buttons/`), the switches (`mideai_switches/`) and the selects (`mideai_selects/`), whose tests run with it (`MEASURED` in
 `script/coverage.py`).
 
 
@@ -374,7 +385,7 @@ enough to test with ESPHome's mock UART and the loop clock, as ESPHome's own com
 C++ standard library. The core uses it, so the core also knows when an answer is half in, which the timeout
 needs (D-018). It is the one ESPHome header the core may include.
 
-**How the split is enforced,** as for the protocol (D-015): `script/check-layers` fails if `mideai_link` includes
+**How the split is enforced,** as for the protocol (D-015): `script/check_layers.py` fails if `mideai_link` includes
 an ESPHome header other than the frame reader, the protocol's and its own, and if the protocol or the link
 include anything in angle brackets but a C++ standard header (no Arduino, ESP-IDF or FreeRTOS). `script/test`
 builds each component's tests on their own, so the link's tests do not compile if it uses the shell.
@@ -391,8 +402,8 @@ data in a frame of type 0x63, as the original module (C-16, C-17) and midea-uart
 
 ## D-021: Every sensor, created by the hub; dead groups are dropped
 
-`mideai:` creates every sensor itself (`mideai_sensors`); there is no `sensor: platform: mideai` and no sensor
-key in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
+`mideai:` creates every sensor, binary sensor, button, switch and select itself (`mideai_sensors`, `mideai_binary_sensors`,
+`mideai_buttons`, `mideai_switches`, `mideai_selects`); there is no `sensor: platform: mideai` or the like, and no key for them in the YAML. The everyday sensors start enabled in Home Assistant, the technical ones disabled; users
 rename, enable and disable them there. Every group a sensor needs is polled every 30 s. A group the unit leaves
 unanswered `dead_group_polls` (3) polls in a row, each with every attempt, is not asked for again until the next
 start, and the shell logs it once.
@@ -403,6 +414,103 @@ YAML would only add a second place to decide what Home Assistant already decides
 about 6 frames every 30 s; a group the unit does not answer costs 3 attempts of a timeout each, which is why it
 is dropped. Which groups a unit answers is not in the capabilities, so it is found out by asking.
 
-**What it costs:** RAM for 28 sensors on every unit, about 2 to 3 KB (an ESP8266 build stays near 40 %), and
+**What it costs:** RAM for 28 sensors, 17 binary sensors and two buttons on every unit, about 2 to 3 KB (an ESP8266 build stays near 40 %), and
 sensors that stay unknown on units without the value. `midea` lists each sensor in the YAML; this is one of the
 places where `mideai`'s YAML differs.
+
+## D-022: The layers are checked by a table and by clang-tidy
+
+A layer may use itself, the parts beside it (one entity another, one mapping another) and any layer below it,
+not only the one right below, and never one above it. The plain C++ part of a split layer is the lower one: the
+device core does not use the shell (D-020), and an entity's mapping does not use the entity classes.
+`script/check_layers.py` holds the rules as one table, layer by layer: the folders
+of ours it may include, the ESPHome headers it may include, the C++ standard headers it may include, and the
+tokens it must not contain outside comments and strings. It has its own tests (`tests/script/`), one per rule,
+each with a file that breaks it and one that keeps it, and a test that this repository keeps them all.
+`script/clang-tidy` runs clang-tidy with ESPHome's `.clang-tidy` over the components and their tests, in CI.
+
+**Why:** the entities need the protocol's types to say anything about the unit, so forbidding layer skips would
+only add copies of `State` in the shell. What matters is that nothing points up. The earlier `script/check-layers`
+grepped for `esphome/` includes only, so a relative include (`"../mideai_link/link.h"`) or a header such as
+`<cstdio>` or `<vector>` passed it, and a rule that broke went unnoticed since the script had no tests. A table
+with tests, and a check that every file belongs to a layer, close both holes. clang-tidy is what ESPHome runs
+on every component upstream, so running it here finds now what a review would find later.
+
+**How clang-tidy runs:** ESPHome's own `script/clang-tidy` only sees files its git checkout tracks and builds a
+PlatformIO tidy environment for every library ESPHome uses. Ours instead takes the compile command of the C++
+unit test build of the hub (which `script/test` has made, with the defines our components need), drops the
+sanitizer and precompiled header flags, adds ESPHome's tidy warnings, and reads our headers from this
+repository first. Libraries such as googletest are passed as system headers (`-isystem`), as ESPHome's own
+script does, so findings inside their macros (`TEST()` expands to a `goto` and a global) are not reported.
+Findings in our components and their tests count, headers included, as ESPHome's script counts every header
+in its repository. Where gtest needs a name ESPHome's naming rules refuse (`PrintTo`), the line says so with
+`NOLINTNEXTLINE`, as ESPHome's own tests do.
+
+**Not checked:** the Python side. The shell's `__init__.py` imports the entity components, which is the one
+dependency that points up, as D-021 needs.
+
+## D-023: Entities a unit does not offer are hidden, decided at boot
+
+An entity can name what it needs from the unit's capabilities (`Mideai::add_entity_condition`). With
+`start_on_boot` (the default) the hub holds the boot (`can_proceed`) until the link's start-up is done, the
+capabilities included, and hides every entity whose condition fails (`EntityBase::set_internal`): Home Assistant
+never sees it. The boot waits at most `CAPABILITIES_WAIT_MS` (10 s); a silent unit ends the start-up sooner, as each
+request is given up after its attempts. Capabilities not known by then (no capabilities answer, the start-up not
+done in time, or `start_on_boot: false`, which skips the wait) show every entity, each offering everything it can
+(`Mideai::capabilities_used` is false).
+
+- **Buttons** are shown only when the unit lists what they do: self clean (0x0039) and filter reset (a filter
+  reminder, 0x0217). A button that does nothing is no use.
+- **Switches** are shown only when the unit lists what they do: the display (display control, 0x0224) and the
+  ioniser (0x021E). Units have switches they do not list (authors_first_dimstal_unit switches its
+  display, C-26, without 0x0224), so the hub's `supported_switches` shows the ones it lists whatever the unit
+  reports: the owner knows better. While a switch is shown, the binary sensor of the same flag is hidden, as the
+  switch shows the same; with the capabilities not known, both are.
+- **Selects** are shown only when the unit lists the louver position they move: vertical (0x0009) and
+  horizontal (0x000A). The hub's `supported_selects` shows the ones it lists whatever the unit reports, as for
+  the switches.
+- **Sensors and binary sensors** are hidden only when the unit reports the capability that speaks for them and
+  says it lacks it; one it does not mention keeps them (`Capabilities::reported`). Hidden so far: the humidity
+  setpoint (0x021F as 0), the self clean binary sensor (0x0039), the ioniser (0x021E, msmart-ng's purifier)
+  and aux heat and aux heat only (no electric heater, 0x0219, and no aux mode, 0x0214, as msmart-ng), and wind
+  on me and off me (0x0032, 0x0033; the link asks for them only where offered). Only
+  where we are confident: the rest stays, data shown too often being better than data missing.
+- **The climate entity** (`autoconf`) adds the modes, presets and swing modes the unit reports, freeze
+  protection, and silent and turbo fan (as msmart-ng: silent when 0x0210 says so, turbo, its MAX, only with
+  custom speeds), to the YAML's, read from the hub once its decision is made: the entity is set up only after the
+  hub's `can_proceed`, so the capabilities have come and gone by then, and a callback would miss them (it did:
+  units offered no mode at all). Not known, it offers every mode, preset, swing mode and custom fan mode the protocol can send.
+
+**Why:** a button that does nothing on the unit, or only logs a warning, is clutter at best and confusing at
+worst. ESPHome tells Home Assistant which entities there are once, when it connects, and an entity can only be
+hidden before that: `set_internal` documents that it must be decided during setup, and suggests holding setup
+with `can_proceed()` for an answer from a device handshake. Remembering the capabilities in flash would avoid
+the wait but show a change only after the next reboot. Units are known to have features they do not list
+(TODO.md: self clean on authors_comfee_unit), so a sensor is hidden only on the unit's own word. `start_on_boot:
+false` is for developers only, who want to see everything.
+
+**What it costs:** Wi-Fi, and with it the API, starts a few seconds later, the length of the start-up (about
+2 to 3 s on our units, at most 10 s). Entities are decided once per boot: a unit that sends its capabilities
+too late shows every entity, and every climate mode, until the next boot, and the log says so (`Capabilities not
+known`). The ids the
+unit reported take 98 bytes of RAM (up to 48 ids; more are not kept, and their entities stay).
+
+## D-024: We support every device that speaks the Midea protocol, and aim for all its features
+
+`mideai` is not written for one model or one brand. Any air conditioner that speaks the Midea UART protocol
+(Midea itself and the many brands that build on it) is in scope, and for each we aim to offer every feature
+the unit has. The capabilities decide what a unit gets (D-023); a feature is never left out because we have
+not seen it on a particular model.
+
+Some features can only be added once there are real traces from a unit that has them: what the bytes mean, or
+whether a unit takes a command at all, cannot be settled from other projects' code (D-017). Until then such a
+feature is listed in `TODO.md` as open, and a unit that has it is welcome to send its frames (see
+`docs/CAPTURING.md`).
+
+**Why:** the protocol is shared, but units differ in what they offer and how they answer, and no one has every
+model. Aiming at all of them, and asking owners for traces, is how the coverage grows without guessing.
+
+**What it costs:** we implement a feature as early as we can. Documentation from other projects or from
+Midea's own code is enough to start, and we say in the code and in `TODO.md` what is only documented and not
+yet seen on a unit. Without documentation or traces it is not always possible: a feature nobody has described
+waits for frames from a unit that has it, and is missing on that unit until then.

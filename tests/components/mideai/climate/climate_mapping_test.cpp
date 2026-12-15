@@ -56,28 +56,37 @@ TEST(ClimateMappingTest, SmartDryIsDryAndUnknownIsOff) {
   EXPECT_EQ(to_climate_mode(state), CLIMATE_MODE_OFF);
 }
 
+// Custom modes are named as Home Assistant writes its own ("Low", "High"), so they look alike in its pickers. The
+// YAML writes them upper case (SILENT, TURBO, FREEZE_PROTECTION), as every ESPHome option.
+TEST(ClimateMappingTest, CustomModeNames) {
+  EXPECT_STREQ(FAN_MODE_SILENT, "Silent");
+  EXPECT_STREQ(FAN_MODE_TURBO, "Turbo");
+  EXPECT_STREQ(PRESET_FREEZE_PROTECTION, "Freeze protection");
+}
+
 TEST(ClimateMappingTest, FanSpeedsByRange) {
   const struct {
     uint8_t speed;
     ClimateFanMode mode;
     const char *custom;
   } cases[] = {
-      {1, CLIMATE_FAN_AUTO, FAN_MODE_SILENT},  {20, CLIMATE_FAN_AUTO, FAN_MODE_SILENT},
+      {1, CLIMATE_FAN_LOW, FAN_MODE_SILENT},   {20, CLIMATE_FAN_LOW, FAN_MODE_SILENT},
       {21, CLIMATE_FAN_LOW, nullptr},          {40, CLIMATE_FAN_LOW, nullptr},
       {41, CLIMATE_FAN_MEDIUM, nullptr},       {60, CLIMATE_FAN_MEDIUM, nullptr},
       {61, CLIMATE_FAN_HIGH, nullptr},         {80, CLIMATE_FAN_HIGH, nullptr},
-      {81, CLIMATE_FAN_AUTO, FAN_MODE_TURBO},  {92, CLIMATE_FAN_AUTO, FAN_MODE_TURBO},
-      {100, CLIMATE_FAN_AUTO, FAN_MODE_TURBO}, {101, CLIMATE_FAN_AUTO, nullptr},
+      {81, CLIMATE_FAN_HIGH, FAN_MODE_TURBO},  {92, CLIMATE_FAN_HIGH, FAN_MODE_TURBO},
+      {100, CLIMATE_FAN_HIGH, FAN_MODE_TURBO}, {101, CLIMATE_FAN_AUTO, nullptr},
       {102, CLIMATE_FAN_AUTO, nullptr},        {0, CLIMATE_FAN_AUTO, nullptr},
   };
   for (const auto &c : cases) {
     FanMode fan = to_fan_mode(c.speed);
+    // A custom speed also has the closest standard one, shown when the YAML does not list the custom one
+    EXPECT_EQ(fan.mode, c.mode) << int(c.speed);
     if (c.custom != nullptr) {
       ASSERT_NE(fan.custom, nullptr) << int(c.speed);
       EXPECT_STREQ(fan.custom, c.custom) << int(c.speed);
     } else {
       EXPECT_EQ(fan.custom, nullptr) << int(c.speed);
-      EXPECT_EQ(fan.mode, c.mode) << int(c.speed);
     }
   }
 }
@@ -126,7 +135,7 @@ TEST(ClimateMappingTest, CommandKeepsTheState) {
   state.fan_speed = 60;
   state.swing_mode = SWING_VERTICAL;
   state.sleep = true;
-  state.purifier = true;
+  state.ioniser = true;
   state.target_humidity = 55;
   SetStateCommand command = to_command(state, Change{});
   EXPECT_TRUE(command.power_on);
@@ -138,7 +147,7 @@ TEST(ClimateMappingTest, CommandKeepsTheState) {
   EXPECT_FALSE(command.eco);
   EXPECT_FALSE(command.turbo);
   EXPECT_FALSE(command.fahrenheit);
-  EXPECT_TRUE(command.purifier);
+  EXPECT_TRUE(command.ioniser);
   EXPECT_EQ(command.target_humidity, 55);
 }
 
@@ -241,7 +250,32 @@ TEST(ClimateMappingTest, PresetsToCommand) {
   EXPECT_FALSE(command.sleep);
 }
 
-// Traits from the capabilities (autoconf), as midea: fan auto, low, medium, high always; the rest as reported.
+// Some units report power saving with sleep (dudanov/MideaUART#59): leaving sleep, by a preset or a mode change,
+// clears it too, or the unit stays in sleep. Switching off keeps sleep, so it keeps it too; without sleep it is kept as
+// reported.
+TEST(ClimateMappingTest, LeavingSleepClearsPowerSaving) {
+  State state = heating_at(22.0f);
+  state.sleep = true;
+  state.power_saving = true;
+  Change none;
+  none.preset = CLIMATE_PRESET_NONE;
+  EXPECT_FALSE(to_command(state, none).power_saving);
+  Change mode;
+  mode.mode = CLIMATE_MODE_COOL;
+  EXPECT_FALSE(to_command(state, mode).power_saving);
+  Change sleep;
+  sleep.preset = CLIMATE_PRESET_SLEEP;
+  EXPECT_TRUE(to_command(state, sleep).power_saving);
+  EXPECT_TRUE(to_command(state, Change{}).power_saving);
+  Change off;
+  off.mode = CLIMATE_MODE_OFF;
+  EXPECT_TRUE(to_command(state, off).power_saving);
+  state.sleep = false;
+  EXPECT_TRUE(to_command(state, none).power_saving);
+}
+
+// Traits from the capabilities (autoconf), as midea: fan auto, low, medium, high always; the rest as reported, and
+// fan only always (below).
 TEST(ClimateMappingTest, TraitsFromCapabilities) {
   Capabilities caps;
   caps.cool_mode = true;
@@ -262,6 +296,16 @@ TEST(ClimateMappingTest, TraitsFromCapabilities) {
   EXPECT_TRUE(traits.supports_swing_mode(CLIMATE_SWING_VERTICAL));
   EXPECT_FALSE(traits.supports_swing_mode(CLIMATE_SWING_HORIZONTAL));
   EXPECT_FALSE(traits.supports_swing_mode(CLIMATE_SWING_BOTH));
+}
+
+// Fan only and sleep have no capability, and every unit has them: msmart-ng and midea-lan always offer fan only,
+// midea-lan sleep. midea offers them only when the YAML lists them.
+// CHANGED: from midea, which is a floor (D-006).
+TEST(ClimateMappingTest, FanOnlyAndSleepAlways) {
+  ClimateTraits traits;
+  add_traits(traits, Capabilities{});
+  EXPECT_TRUE(traits.supports_mode(CLIMATE_MODE_FAN_ONLY));
+  EXPECT_TRUE(traits.supports_preset(CLIMATE_PRESET_SLEEP));
 }
 
 TEST(ClimateMappingTest, BothSwingsWhenBothAreReported) {

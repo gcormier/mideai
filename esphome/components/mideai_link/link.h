@@ -4,8 +4,8 @@
 // bytes that came in and the time, and hands the frames to write to its listener. It never reads a clock or a
 // UART itself, so the tests drive it with any time they like. How it talks to the unit is D-018.
 
-#include <cstddef>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 
 #include "esphome/components/mideai_protocol/capabilities.h"
@@ -70,8 +70,14 @@ struct LinkConfig {
   // group_interval, one at a time beside the state poll. For the sensors.
   uint16_t poll_groups{0};
   uint32_t group_interval_ms{30000};
+  // The properties to ask for with one properties query (0xB1), every group_interval beside the state poll. For the
+  // binary sensors (self clean, wind on me and off me). A property a capability speaks for (wind on me and off me) is
+  // asked for only on a unit that lists it, as midea-lan does: some units answer a query that holds a property they
+  // lack with no properties at all. None left: no query.
+  mideai_protocol::GetPropertiesCommand poll_properties{};
   // A group the unit has not answered this many polls in a row (each with every attempt) is dead: it is not
-  // asked for again until the next start. Units answer only some groups.
+  // asked for again until the next start. Units answer only some groups. The properties query is dropped the same
+  // way.
   uint8_t dead_group_polls{3};
   // How often the follow me temperature is resent unchanged, and a follow me the unit did not take is tried
   // again (C-22). Midea's wall controller resends about every 3 minutes; units drop follow me after about 7
@@ -148,6 +154,19 @@ class Link {
   // as after the link's own flag: the unit takes follow me from set state with the flag only once a
   // temperature follows (C-22). Switching the unit on from off is such a set state.
   bool request_set_state(const SetStateCommand &command);
+  // What the next set state is built on: the last one queued while it waits for its answer, else the state as the unit
+  // last reported it (SetStateCommand::from_state). So a change that comes before the unit answered the one before
+  // keeps it: a mode change and then a target, sent at once, would otherwise switch the unit back off (midea-lan, from
+  // midea-local#495). Never with a beep or a filter reset, which are for one set state only.
+  SetStateCommand set_state_base() const;
+  // Switches the display on or off with the display toggle (C-26), which only flips it: sent only when the display
+  // will not be so once the toggles on their way are answered (display_on_expected), so a toggle never goes the wrong
+  // way. False when the unit's state is not known yet, as the toggle needs it, or the queue is full; true when the
+  // toggle was queued or none is needed.
+  bool request_display(bool on);
+  // Whether the display is on once the toggles queued or waiting for their answer are done: the unit's state, flipped
+  // once for each. The unit answers a toggle with its state, which has it.
+  bool display_on_expected() const;
 
   // What the network status says, from the next one sent on.
   void set_network_status(const NetworkStatusCommand &status);
@@ -155,12 +174,15 @@ class Link {
   const State &state() const { return this->state_; }
   const Capabilities &capabilities() const { return this->capabilities_; }
   const ApplianceInfo &appliance_info() const { return this->appliance_info_; }
-  // True once the unit has reported its state, so set state can be built from it.
+  // True once the unit has answered with its whole state (C0), so set state can be built from it. Its unrequested
+  // state report (A0) lacks too much of it.
   bool state_known() const { return this->state_known_; }
   // True once the start-up is done and polling has begun.
   bool started() const;
   // The groups the unit did not answer dead_group_polls times in a row, bit n for group n; cleared by start()
   uint16_t dead_groups() const { return this->dead_groups_; }
+  // The properties query went unanswered dead_group_polls times in a row; cleared by start()
+  bool properties_dead() const { return this->properties_dead_; }
   // True while a request waits for its answer.
   bool busy() const;
 
@@ -181,12 +203,22 @@ class Link {
     STEP_CAPABILITIES_2,
     STEP_DONE,
   };
+  // A user request whose effect on the state is counted until it is done
+  enum class Tracked : uint8_t {
+    TRACKED_NONE,
+    TRACKED_SET_STATE,       // request_set_state
+    TRACKED_DISPLAY_TOGGLE,  // request_display
+  };
   struct Request {
     Frame frame{};
     bool expects_answer{true};
     Purpose purpose{Purpose::PURPOSE_USER};
     // The group a group poll asks for, 0 for any other request
     uint8_t group{0};
+    // The properties poll
+    bool properties{false};
+    // What it counts in until done: set_states_pending_ or display_toggles_pending_
+    Tracked tracked{Tracked::TRACKED_NONE};
   };
 
   // The next request due, if any: the user's first, then the start-up, then polling.
@@ -202,11 +234,14 @@ class Link {
   // The partial frame has had no new byte for line_quiet_ms: search it for frames, then drop it.
   void give_up_partial_frame_(uint32_t now);
   // Whether `elapsed` ms have passed since `since`, written to work across the clock's wrap.
-  static bool passed_(uint32_t now, uint32_t since, uint32_t elapsed) { return now - since >= elapsed; }
+  static bool passed(uint32_t now, uint32_t since, uint32_t elapsed) { return now - since >= elapsed; }
   NetworkStatusCommand network_status_(bool answer) const;
   // The follow me request due, if any (C-22).
   bool next_follow_me_request_(uint32_t now, Request &request);
   void follow_me_changed_(bool was_wanted);
+  bool enqueue_(const Frame &frame, bool expects_answer, Tracked tracked);
+  // The properties to poll: those of the config the unit's capabilities offer
+  mideai_protocol::GetPropertiesCommand properties_to_poll_() const;
 
   LinkListener *listener_;
   LinkConfig config_;
@@ -243,6 +278,19 @@ class Link {
   // Group polls given up in a row, by group number, and the groups found dead since start
   uint8_t group_failures_[16]{};
   uint16_t dead_groups_{0};
+  // The same for the properties query
+  uint32_t last_properties_poll_at_{0};
+  bool properties_polled_{false};
+  uint8_t properties_failures_{0};
+  bool properties_dead_{false};
+  // The last set state queued with request_set_state, and how many of them wait for their answer
+  SetStateCommand pending_set_state_{};
+  uint8_t set_states_pending_{0};
+  // Display toggles queued with request_display or waiting for their answer
+  uint8_t display_toggles_pending_{0};
+  // The unit sends its outdoor unit report (0xA5): its power wins over group 4's, which some units report as 0
+  // (midea-lan, a Q1A in its issue 318). Group 1 with the compressor stopped sets it to 0.
+  bool outdoor_unit_power_seen_{false};
   uint32_t last_network_status_at_{0};
   bool state_polled_{false};
 

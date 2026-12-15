@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from esphome import config_validation as cv
-from esphome.components import mideai, mideai_sensors
+from esphome.components import mideai, mideai_binary_sensors, mideai_sensors
 from esphome.const import CONF_UART_ID
 from esphome.core import ID
 
@@ -26,7 +26,11 @@ def test_hub_creates_every_sensor(
     for name, _ in mideai_sensors.DEFAULTS.values():
         assert f'ESPHOME_PSTR("{name}")' in main_cpp
     disabled = sum(1 for _, enabled in mideai_sensors.DEFAULTS.values() if not enabled)
-    assert main_cpp.count("disabled_by_default: true") == disabled
+    binary_disabled = sum(
+        1 for _, enabled in mideai_binary_sensors.DEFAULTS.values() if not enabled
+    )
+    # The YAML comment in main.cpp lists the binary sensors too
+    assert main_cpp.count("disabled_by_default: true") == disabled + binary_disabled
     assert "set_power_format" not in main_cpp
     # The parent is set before the sensors, which ask it for their groups
     assert main_cpp.index("->set_parent(ac);") < main_cpp.index("->set_sensor(")

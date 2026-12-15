@@ -104,6 +104,11 @@ enum class PropertyId : uint16_t {
   PROPERTY_ID_SCREEN_DISPLAY = 0x0017,  // midea-lan
   PROPERTY_ID_BREEZELESS = 0x0018,
   PROPERTY_ID_BUZZER = 0x001A,  // midea-lan calls it prompt tone
+  // Wind on me and wind off me: the airflow follows or avoids the person the unit sees (Midea's Lua: wind straight and
+  // wind avoid; midea-lan). One byte each, 1 on and 0 off. Some units (Midea's Lua names their SN8, the YB series) have
+  // no 0x0033 and report and take wind off me as 2 in 0x0032 (C-29).
+  PROPERTY_ID_WIND_ON_ME = 0x0032,
+  PROPERTY_ID_WIND_OFF_ME = 0x0033,
   PROPERTY_ID_SELF_CLEAN = 0x0039,
   PROPERTY_ID_ERROR_CODE = 0x003F,  // midea-lan
   PROPERTY_ID_BREEZE_AWAY = 0x0042,
@@ -255,7 +260,7 @@ struct SetStateCommand {
   bool sleep{false};
   bool freeze_protection{false};
   bool follow_me{false};
-  bool purifier{false};
+  bool ioniser{false};
   bool aux_heat{false};
   bool force_aux_heat{false};
   bool independent_aux_heat{false};
@@ -265,6 +270,9 @@ struct SetStateCommand {
   bool dry{false};
   bool natural_wind{false};
   bool comfort_mode{false};
+  // Byte 10 bit 7: clears the unit's filter reminder (Midea's Lua `common_filter_reset`, midea-local,
+  // node-mideahvac's `cleanFanTime`). Never read back: from_state leaves it off.
+  bool filter_reset{false};
   Frame to_frame(uint8_t message_id) const;
 
   // Everything as the unit last reported it (D-018), so a set state changes only what its sender changes.

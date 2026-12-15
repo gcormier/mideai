@@ -1,7 +1,14 @@
 # The device layer's ESPHome shell (D-020): the hub that owns the UART and drives mideai_link (D-018).
 from esphome import automation
 import esphome.codegen as cg
-from esphome.components import mideai_sensors, uart
+from esphome.components import (
+    mideai_binary_sensors,
+    mideai_buttons,
+    mideai_selects,
+    mideai_sensors,
+    mideai_switches,
+    uart,
+)
 import esphome.config_validation as cv
 from esphome.const import (
     CONF_DATA,
@@ -14,7 +21,20 @@ from esphome.const import (
 CODEOWNERS = ["@maiksprenger"]
 DOMAIN = "mideai"
 DEPENDENCIES = ["uart"]
-AUTO_LOAD = ["mideai_protocol", "mideai_link", "sensor", "mideai_sensors"]
+AUTO_LOAD = [
+    "mideai_protocol",
+    "mideai_link",
+    "sensor",
+    "mideai_sensors",
+    "binary_sensor",
+    "mideai_binary_sensors",
+    "button",
+    "mideai_buttons",
+    "switch",
+    "mideai_switches",
+    "select",
+    "mideai_selects",
+]
 
 CONF_FRAME_GAP = "frame_gap"
 CONF_LOG_FRAMES = "log_frames"
@@ -29,7 +49,7 @@ CONFIG_SCHEMA = (
         {
             cv.GenerateID(): cv.declare_id(Mideai),
             # How long a request waits for its answer, from the end of the frame on the wire
-            cv.Optional(CONF_TIMEOUT, default="300ms"): cv.All(
+            cv.Optional(CONF_TIMEOUT, default="1000ms"): cv.All(
                 cv.positive_time_period_milliseconds,
                 cv.Range(min=cv.TimePeriod(milliseconds=1)),
             ),
@@ -46,12 +66,21 @@ CONFIG_SCHEMA = (
             ),
             # Log every frame sent and received as hex
             cv.Optional(CONF_LOG_FRAMES, default=False): cv.boolean,
-            # false: only listen after boot, and send nothing until mideai.start
+            # false, for developers only: only listen after boot, and send nothing until mideai.start. The
+            # capabilities are not known at boot, so every entity and climate mode is shown (D-023)
             cv.Optional(CONF_START_ON_BOOT, default=True): cv.boolean,
         }
     )
     # Every sensor, created here (mideai_sensors), and energy_format
     .extend(mideai_sensors.HUB_SCHEMA)
+    # Every binary sensor, created here (mideai_binary_sensors)
+    .extend(mideai_binary_sensors.HUB_SCHEMA)
+    # Every button, created here (mideai_buttons)
+    .extend(mideai_buttons.HUB_SCHEMA)
+    # Every switch, created here (mideai_switches), and supported_switches
+    .extend(mideai_switches.HUB_SCHEMA)
+    # Every select, created here (mideai_selects), and supported_selects
+    .extend(mideai_selects.HUB_SCHEMA)
     .extend(cv.COMPONENT_SCHEMA)
     .extend(uart.UART_DEVICE_SCHEMA)
 )
@@ -76,6 +105,12 @@ async def to_code(config):
     if not config[CONF_START_ON_BOOT]:
         cg.add(var.set_start_on_boot(False))
     await mideai_sensors.to_code_for_hub(var, config)
+    await mideai_binary_sensors.to_code_for_hub(var, config)
+    await mideai_buttons.to_code_for_hub(var, config)
+    await mideai_switches.to_code_for_hub(
+        var, config, config[mideai_binary_sensors.CONF_BINARY_SENSORS]
+    )
+    await mideai_selects.to_code_for_hub(var, config)
 
 
 def _raw_action_schema():

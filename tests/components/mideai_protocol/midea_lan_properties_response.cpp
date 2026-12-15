@@ -97,6 +97,7 @@ struct OutSilentCase {
   bool expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const OutSilentCase &c, std::ostream *os) { *os << "raw " << int(c.raw); }
 
 class MideaLanOutSilentTest : public ::testing::TestWithParam<OutSilentCase> {};
@@ -122,6 +123,7 @@ struct FlagCase {
   bool expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const FlagCase &c, std::ostream *os) { *os << c.name << " raw " << int(c.raw); }
 
 class MideaLanPropertyFlagTest : public ::testing::TestWithParam<FlagCase> {};
@@ -175,6 +177,7 @@ struct CapturedCase {
   bool valid_frame;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const CapturedCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanCapturedFlagTest : public ::testing::TestWithParam<CapturedCase> {};
@@ -321,6 +324,7 @@ struct TimerCase {
   int off;  // -1: not checked
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const TimerCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanCapturedTimerTest : public ::testing::TestWithParam<TimerCase> {};
@@ -384,6 +388,7 @@ struct LiveStateCase {
   int ud_angle = -1;          // -1: not checked
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const LiveStateCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanLiveStateTest : public ::testing::TestWithParam<LiveStateCase> {};

@@ -8,18 +8,56 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request makes the older run pointless; runs on main always finish
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The jobs are independent, so they run side by side. The C++ unit tests are run by the coverage job (the same
+# tests, built without optimisation); clang-tidy needs the hub's unit test build, so it makes its own.
 jobs:
-  checks:
-    name: Lint and C++ unit tests
+  lint:
+    name: Lint and Python tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
       - name: Set up ESPHome checkout
         run: script/setup-dev
       - name: Lint
         run: script/lint
-      - name: C++ unit tests
-        run: script/test
+      - name: Python tests (the hub's YAML, the layer rules)
+        run: script/test-python
+
+  clang-tidy:
+    name: clang-tidy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Set up ESPHome checkout
+        run: script/setup-dev
+      - name: Build the hub's C++ unit tests (clang-tidy reads their compile commands)
+        working-directory: .esphome-dev
+        run: |
+          source venv/bin/activate
+          ./script/cpp_unit_test.py mideai
+      - name: clang-tidy, with ESPHome's checks
+        run: script/clang-tidy
+
+  coverage:
+    name: C++ unit tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Set up ESPHome checkout
+        run: script/setup-dev
       - name: Coverage, 100% of lines and branches (D-019)
         run: script/coverage

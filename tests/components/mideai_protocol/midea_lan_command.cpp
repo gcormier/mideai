@@ -107,6 +107,7 @@ struct SetPropertiesCase {
   const char *expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const SetPropertiesCase &c, std::ostream *os) { *os << c.name; }
 
 class MideaLanSetPropertiesTest : public ::testing::TestWithParam<SetPropertiesCase> {};
@@ -285,7 +286,7 @@ TEST(MideaLanSetStateTest, FollowMe) {
 TEST(MideaLanSetStateTest, Anion) {
   for (bool anion : {false, true}) {
     SetStateCommand command = midea_lan_set_state();
-    command.purifier = anion;
+    command.ioniser = anion;
     std::vector<uint8_t> payload = set_state_body(command);
     ASSERT_GT(payload.size(), 9u);
     EXPECT_EQ(payload[9] & 0x20, anion ? 0x20 : 0x00);
@@ -358,6 +359,7 @@ struct FreshAirCase {
   const char *expected;
 };
 
+// NOLINTNEXTLINE(readability-identifier-naming): the name gtest looks for
 static void PrintTo(const FreshAirCase &c, std::ostream *os) {
   *os << (c.exhaust ? "exhaust" : "intake") << (c.power ? " on " : " off ") << int(c.speed);
 }

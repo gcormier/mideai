@@ -6,6 +6,7 @@
 
 #include <cstdint>
 
+#include "esphome/components/mideai_protocol/capabilities.h"
 #include "esphome/components/mideai_protocol/response.h"
 #include "esphome/components/mideai_protocol/state.h"
 
@@ -58,5 +59,10 @@ uint8_t sensor_group(SensorType type);
 // Whether a response of this type carries the sensor's value: only then is it published, so a field the
 // unit never sent is not shown as 0.
 bool sensor_updated_by(SensorType type, mideai_protocol::ResponseType response);
+// Whether a capability speaks for the sensor, so the hub decides at boot whether to show it (D-023).
+bool sensor_has_capability(SensorType type);
+// False only when the unit reported the capability that speaks for the sensor, and it says the unit lacks it. A
+// unit that does not mention it keeps the sensor: better a sensor too many than one too few (D-023).
+bool sensor_offered(SensorType type, const mideai_protocol::Capabilities &capabilities);
 
 }  // namespace esphome::mideai_sensors

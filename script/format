@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Format our C++ and Python as script/lint checks them, with ESPHome's configs (ruff, clang-format). Run
+# script/setup-dev first. Use this, not clang-format by hand: without ESPHome's config clang-format falls back to
+# its own 80-column style, re-wraps comments and splits strings, and ESPHome's style does not join them back.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dev="$root/.esphome-dev"
+[ -f "$dev/.clang-format" ] || { echo "Run script/setup-dev first." >&2; exit 1; }
+cd "$dev"
+source venv/bin/activate
+# The same files as script/lint
+shopt -s nullglob
+dirs=(esphome/components/mideai* tests/components/mideai* tests/component_tests/mideai)
+python_dirs=("${dirs[@]}" "$root/script/check_layers.py" "$root/script/clang-tidy" "$root/script/coverage.py" "$root/tests/script")
+ruff check --config pyproject.toml --fix "${python_dirs[@]}"
+ruff format --config pyproject.toml "${python_dirs[@]}"
+# The config named explicitly, and no fallback: a missing config fails instead of formatting in another style
+find -L "${dirs[@]}" \( -name '*.h' -o -name '*.cpp' \) -print0 |
+  xargs -0 -r clang-format --style="file:$dev/.clang-format" --fallback-style=none -i

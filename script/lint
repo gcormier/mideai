@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Check formatting and lint with ESPHome's own configs (ruff, clang-format), then the layer rules. Run
-# script/setup-dev first.
+# script/setup-dev first. clang-tidy is script/clang-tidy, after script/test.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dev="$root/.esphome-dev"
 [ -d "$dev/venv" ] || { echo "Run script/setup-dev first." >&2; exit 1; }
 cd "$dev"
 source venv/bin/activate
-dirs=(esphome/components/mideai esphome/components/mideai_protocol esphome/components/mideai_link esphome/components/mideai_sensors tests/components/mideai
-  tests/components/mideai_protocol tests/components/mideai_link tests/component_tests/mideai)
-ruff check --config pyproject.toml "${dirs[@]}"
-ruff format --config pyproject.toml --check "${dirs[@]}"
+# Every component of ours, as linked by script/setup-dev, with its tests
+shopt -s nullglob
+dirs=(esphome/components/mideai* tests/components/mideai* tests/component_tests/mideai)
+python_dirs=("${dirs[@]}" "$root/script/check_layers.py" "$root/script/clang-tidy" "$root/script/coverage.py" "$root/tests/script")
+ruff check --config pyproject.toml "${python_dirs[@]}"
+ruff format --config pyproject.toml --check "${python_dirs[@]}"
 find -L "${dirs[@]}" \( -name '*.h' -o -name '*.cpp' \) -print0 |
   xargs -0 -r clang-format --style=file --dry-run -Werror
-"$root/script/check-layers"
+python "$root/script/check_layers.py"
