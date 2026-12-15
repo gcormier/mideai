@@ -241,7 +241,9 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   body[0] = 0x40;
   body[1] = 0x02 | (this->beep_on ? 0x40 : 0) | (this->power_on ? 0x01 : 0);
 
-  // 17 to 30 C in byte 2, anything else in byte 18 (the target minus 12). Bit 0x10 of byte 2 adds half a degree.
+  // 17 to 30 C in byte 2, anything else in byte 18. Bit 0x10 of byte 2 adds half a degree. As Midea's 2024 Lua
+  // plugin, byte 18 is the target minus 12 from 13 C up, and the target plus 19 below (7 to 12 C as 26 to 31),
+  // which the state response's byte 13 reads back the same way (C-02).
   const float target = std::isnan(this->target_temperature)
                            ? DEFAULT_TARGET_TEMPERATURE
                            : std::clamp(this->target_temperature, MIN_TARGET_TEMPERATURE, MAX_TARGET_TEMPERATURE);
@@ -250,7 +252,7 @@ Frame SetStateCommand::to_frame(uint8_t message_id) const {
   if (integral >= 17 && integral <= 30) {
     temperature = (integral - 16) & 0x0F;
   } else {
-    body[18] = (integral - 12) & 0x1F;
+    body[18] = (integral >= 13 ? integral - 12 : integral + 19) & 0x1F;
   }
   if (target - integral > 0)
     temperature |= 0x10;

@@ -74,7 +74,10 @@ minus 12. midea-lan uses it only when the standard target is 17 or 17.5; msmart-
 - Tests: `MideaLanLowTemperatureTest` (the 18.0 case, and `LuaRangeBelowThirteen`),
   `OwnCapturesAuthorsFirstDimstalUnitTest.FrostProtection`.
 - Midea's 2024 Lua plugin uses byte 13 whenever it is not 0: values 1 to 25 are 13 to 37 C, 26 to 31 are
-  7 to 12 C. msmart-ng's code notes that range as a TODO.
+  7 to 12 C. msmart-ng's code notes that range as a TODO. It sends set state byte 18 the same way: the target
+  minus 12 from 13 C up, the target plus 19 below. msmart-ng and midea-lan send minus 12 throughout, as `mideai`
+  did until [#3](https://github.com/maiksprenger/mideai/pull/3): 8 C went out as 28, which reads back as 9 C, and
+  12 C as 0, which means no target there (`EdgeCasesCommandTest.SetStateTargetRoundTrip`).
 - authors_first_dimstal_unit and authors_comfee_unit, about 460 state frames, and every state frame in our tests: byte 13 always
   agrees with byte 2, or is 0. 16 C comes as byte 2 = 17, byte 13 = 4. The 18.0 case, where they disagree,
   is made up for midea-lan's test; no unit was seen to send it.

@@ -236,9 +236,9 @@ struct GetGroupDataCommand {
 struct SetStateCommand {
   // The target sent while the unit has reported none
   static constexpr float DEFAULT_TARGET_TEMPERATURE = 24.0f;
-  // What the target bytes can carry: byte 18 holds the target minus 12 in five bits, which the state response's
-  // byte 13 reads as 13 to 37 C and, wrapped, 7 to 12 C (C-02). Outside it the byte wraps: 5 C would go out as
-  // 37 C. A target outside is clamped; NAN sends the default.
+  // What the target bytes can carry: byte 18's five bits are 13 to 37 C as 1 to 25 and 7 to 12 C as 26 to 31
+  // (C-02). Outside it the byte wraps: 5 C would go out as 37 C. A target outside is clamped; NAN sends the
+  // default.
   static constexpr float MIN_TARGET_TEMPERATURE = 7.0f;
   static constexpr float MAX_TARGET_TEMPERATURE = 37.5f;
 

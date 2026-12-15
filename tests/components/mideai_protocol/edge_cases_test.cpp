@@ -244,7 +244,7 @@ TEST(EdgeCasesCommandTest, SetStateTargetClamped) {
     uint8_t byte2;
     uint8_t byte18;
   } cases[] = {
-      {7.0f, 0x00, 0x1B},  {5.0f, 0x00, 0x1B},  {-40.0f, 0x00, 0x1B},
+      {7.0f, 0x00, 0x1A},  {5.0f, 0x00, 0x1A},  {-40.0f, 0x00, 0x1A},
       {37.5f, 0x10, 0x19}, {45.0f, 0x10, 0x19}, {std::numeric_limits<float>::infinity(), 0x10, 0x19},
       {NAN, 0x08, 0x00},
   };
@@ -254,6 +254,24 @@ TEST(EdgeCasesCommandTest, SetStateTargetClamped) {
     Frame frame = command.to_frame(0);
     EXPECT_EQ(frame.data[FRAME_HEADER_LENGTH + 2] & 0x1F, c.byte2) << c.target;
     EXPECT_EQ(frame.data[FRAME_HEADER_LENGTH + 18], c.byte18) << c.target;
+  }
+}
+
+// Midea's 2024 Lua plugin sends 7 to 12 C in byte 18 as the target plus 19 (26 to 31), as byte 13 of the state
+// response reads them, not minus 12: 12 C would go out as 0, which means no target there. Every target from 7 to
+// 37.5 C reads back as sent when byte 2 and byte 18 come back as byte 2 and byte 13 of a state response.
+TEST(EdgeCasesCommandTest, SetStateTargetRoundTrip) {
+  for (float target = 7.0f; target <= 37.5f; target += 0.5f) {
+    SetStateCommand command;
+    command.target_temperature = target;
+    Frame frame = command.to_frame(0);
+    std::array<uint8_t, 24> payload{};
+    payload[0] = 0xC0;
+    payload[2] = frame.data[FRAME_HEADER_LENGTH + 2];
+    payload[13] = frame.data[FRAME_HEADER_LENGTH + 18];
+    State state;
+    parse_state(payload.data(), payload.size(), state);
+    EXPECT_FLOAT_EQ(state.target_temperature, target) << target;
   }
 }
 
