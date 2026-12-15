@@ -276,7 +276,8 @@ TEST(EdgeCasesCommandTest, SetStateTargetClamped) {
 // response reads them, not minus 12: 12 C would go out as 0, which means no target there. Every target from 7 to
 // 37.5 C reads back as sent when byte 2 and byte 18 come back as byte 2 and byte 13 of a state response.
 TEST(EdgeCasesCommandTest, SetStateTargetRoundTrip) {
-  for (float target = 7.0f; target <= 37.5f; target += 0.5f) {
+  for (int half_degrees = 14; half_degrees <= 75; half_degrees++) {
+    const float target = half_degrees * 0.5f;
     SetStateCommand command;
     command.target_temperature = target;
     Frame frame = command.to_frame(0);
