@@ -115,6 +115,10 @@ private LAN address in the network status frame, kept as captured.
 - 2026-12-14, the vertical louver with the remote, heating, fan auto: swing on with the remote cleared both
   positions to 0 (the horizontal 1 set before too); then the remote's five positions, top to bottom, were
   reported as 1, 25, 50, 75 and 100, and the select followed each within a poll.
+- 2026-12-15, for C-02 and #3, heating at 21 C, follow me on: targets outside the climate entity's range sent
+  through ESPHome (a test action calling the climate, which HA refuses outside 16 to 30 C), by firmware from
+  before #3. 5, 8, 6 and 11 C went out as byte 18 = 25, 28, 26 and 31 and set the unit to 30 C; 45 and 12 C as 1
+  and 0, which set it to 16 C. Put back to 21 C after about 75 s. `SetStateByte18`.
 
 ### `own_captures_authors_comfee_unit.cpp`
 

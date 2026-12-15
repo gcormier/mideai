@@ -251,16 +251,21 @@ TEST(EdgeCasesCommandTest, SetStateTargetOutsideByteTwo) {
   }
 }
 
-// Byte 18 carries 7 to 37 C (C-02); a target outside is clamped instead of wrapping (5 C went out as 37 C), and
-// NAN sends the default.
+// Byte 18 carries 13 to 37 C for every unit (C-02); a target outside is clamped instead of wrapping (5 C went
+// out as 37 C), and NAN sends the default.
 TEST(EdgeCasesCommandTest, SetStateTargetClamped) {
   const struct {
     float target;
     uint8_t byte2;
     uint8_t byte18;
   } cases[] = {
-      {7.0f, 0x00, 0x1A},  {5.0f, 0x00, 0x1A},  {-40.0f, 0x00, 0x1A},
-      {37.5f, 0x10, 0x19}, {45.0f, 0x10, 0x19}, {std::numeric_limits<float>::infinity(), 0x10, 0x19},
+      {13.0f, 0x00, 0x01},
+      {12.5f, 0x00, 0x01},
+      {8.0f, 0x00, 0x01},
+      {-40.0f, 0x00, 0x01},
+      {37.5f, 0x10, 0x19},
+      {45.0f, 0x10, 0x19},
+      {std::numeric_limits<float>::infinity(), 0x10, 0x19},
       {NAN, 0x08, 0x00},
   };
   for (const auto &c : cases) {
@@ -272,11 +277,10 @@ TEST(EdgeCasesCommandTest, SetStateTargetClamped) {
   }
 }
 
-// Midea's 2024 Lua plugin sends 7 to 12 C in byte 18 as the target plus 19 (26 to 31), as byte 13 of the state
-// response reads them, not minus 12: 12 C would go out as 0, which means no target there. Every target from 7 to
-// 37.5 C reads back as sent when byte 2 and byte 18 come back as byte 2 and byte 13 of a state response.
+// Every target from 13 to 37.5 C reads back as sent when byte 2 and byte 18 come back as byte 2 and byte 13 of a
+// state response.
 TEST(EdgeCasesCommandTest, SetStateTargetRoundTrip) {
-  for (int half_degrees = 14; half_degrees <= 75; half_degrees++) {
+  for (int half_degrees = 26; half_degrees <= 75; half_degrees++) {
     const float target = half_degrees * 0.5f;
     SetStateCommand command;
     command.target_temperature = target;

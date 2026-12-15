@@ -81,9 +81,14 @@ minus 12. midea-lan uses it only when the standard target is 17 or 17.5; msmart-
   `OwnCapturesAuthorsFirstDimstalUnitTest.FrostProtection`.
 - Midea's 2024 Lua plugin uses byte 13 whenever it is not 0: values 1 to 25 are 13 to 37 C, 26 to 31 are
   7 to 12 C. msmart-ng's code notes that range as a TODO. It sends set state byte 18 the same way: the target
-  minus 12 from 13 C up, the target plus 19 below. msmart-ng and midea-lan send minus 12 throughout, as `mideai`
-  did until [#3](https://github.com/maiksprenger/mideai/pull/3): 8 C went out as 28, which reads back as 9 C, and
-  12 C as 0, which means no target there (`EdgeCasesCommandTest.SetStateTargetRoundTrip`).
+  minus 12 from 13 C up, the target plus 19 below (its app never sends below 10 C, C-31).
+- authors_first_dimstal_unit, 2026-12-15, in heat: set state byte 18 = 26, 27, 28 or 31 (byte 2 temperature bits
+  0) set it to 30 C, its maximum; 25 (37 C) did too, and 1 (13 C) or 0 set it to 16 C, its minimum. So it reads
+  byte 18 as the value plus 12 throughout (38 to 43 C for 26 to 31), not as the Lua's 7 to 12 C, and a target
+  below 13 C sent either way made it heat at full power. Since
+  [#3](https://github.com/maiksprenger/mideai/pull/3), `mideai` clamps set state targets to 13 to 37.5 C, which
+  every reading agrees on (`OwnCapturesAuthorsFirstDimstalUnitTest.SetStateByte18`). The state response still
+  reads 26 to 31 as the Lua does; no unit was seen to report them.
 - authors_first_dimstal_unit and authors_comfee_unit, about 460 state frames, and every state frame in our tests but the one
   below: byte 13 always agrees with byte 2, or is 0. 16 C comes as byte 2 = 17, byte 13 = 4. The 18.0 case, where they disagree,
   is made up for midea-lan's test; no unit was seen to send it.

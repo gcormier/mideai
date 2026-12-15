@@ -241,10 +241,10 @@ struct GetGroupDataCommand {
 struct SetStateCommand {
   // The target sent while the unit has reported none
   static constexpr float DEFAULT_TARGET_TEMPERATURE = 24.0f;
-  // What the target bytes can carry: byte 18's five bits are 13 to 37 C as 1 to 25 and 7 to 12 C as 26 to 31
-  // (C-02). Outside it the byte wraps: 5 C would go out as 37 C. A target outside is clamped; NAN sends the
-  // default.
-  static constexpr float MIN_TARGET_TEMPERATURE = 7.0f;
+  // What byte 18 carries for every unit: the target minus 12, 13 to 37 C as 1 to 25. Midea's Lua reads 26 to 31
+  // as 7 to 12 C, but authors_first_dimstal_unit takes them as 38 to 43 C and heats at its maximum (C-02), and
+  // so does any target that wraps: 5 C would go out as 37 C. A target outside is clamped; NAN sends the default.
+  static constexpr float MIN_TARGET_TEMPERATURE = 13.0f;
   static constexpr float MAX_TARGET_TEMPERATURE = 37.5f;
 
   float target_temperature{25.0f};

@@ -432,4 +432,48 @@ TEST(OwnCapturesAuthorsFirstDimstalUnitTest, LouverPositionsFromTheRemote) {
   }
 }
 
+// C-02 and #3: set state byte 18 below 13 C (2026-12-15, heat at 21 C, follow me on, fan auto). Targets sent
+// through the climate entity by the firmware before #3, which put the target minus 12 in byte 18 for anything
+// outside 17 to 30 C, wrapping in five bits. The unit read 25 (37 C) and 26 to 31 alike as too hot and set its
+// maximum, 30 C: it takes byte 18 as the value plus 12 throughout, not as Midea's Lua (26 to 31 are 7 to 12 C).
+// 1 (13 C) and 0 (byte 2 alone, 16 C) set its minimum, 16 C. Each pair: set state as sent, the unit's reply.
+TEST(OwnCapturesAuthorsFirstDimstalUnitTest, SetStateByte18) {
+  const struct {
+    const char *target;  // what was asked for
+    const char *sent;
+    const char *reply;
+    float reported;
+  } cases[] = {
+      {"5 C", "aa24ac00000000000002400380667f7f0030800000000000000000001900000000002441d9",
+       "aa23ac00000000000202c0018e667f7f00008000005b351200851f00000000000024cec2", 30.0f},
+      {"45 C", "aa24ac00000000000002400380667f7f0030800000000000000000000100000000003d4acf",
+       "aa23ac00000000000202c00181667f7f00008000005b350400851f0000000000003df49e", 16.0f},
+      {"8 C", "aa24ac00000000000002400380667f7f0030800000000000000000001c00000000004fcd1f",
+       "aa23ac00000000000202c0018e667f7f00008000005b351200951f0000000000004f3124", 30.0f},
+      {"12 C", "aa24ac00000000000002400380667f7f00308000000000000000000000000000000051b155",
+       "aa23ac00000000000202c00181667f7f00008000005b350400851f00000000000051324c", 16.0f},
+      {"6 C", "aa24ac00000000000002400380667f7f0030800000000000000000001a000000000071e2ea",
+       "aa23ac00000000000202c0018e667f7f00008000005b351200750000000000000071244e", 30.0f},
+      {"11 C", "aa24ac00000000000002400380667f7f0030800000000000000000001f000000000073972e",
+       "aa23ac00000000000202c0018e667f7f00008000005b351200650000000000000073225e", 30.0f},
+  };
+  for (const auto &c : cases) {
+    State state;
+    ASSERT_EQ(parse(c.reply, state).type, ResponseType::RESPONSE_TYPE_STATE) << c.target;
+    EXPECT_FLOAT_EQ(state.target_temperature, c.reported) << c.target;
+  }
+
+  // Since #3 a target below 13 C is clamped: 5 C now goes out as the frame the unit answered with 16 C
+  SetStateCommand command;
+  command.power_on = true;
+  command.beep_on = false;
+  command.eco = false;
+  command.fahrenheit = false;
+  command.operational_mode = 4;
+  command.fan_speed = 0x66;
+  command.follow_me = true;
+  command.target_temperature = 5.0f;
+  EXPECT_EQ(to_hex(to_vector(command.to_frame(0x3D))), cases[1].sent);
+}
+
 }  // namespace esphome::mideai_protocol::testing::own_captures
